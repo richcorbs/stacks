@@ -1291,12 +1291,14 @@ pub(in crate::kanban) fn stale_lifecycle_generations(
 
 pub(in crate::kanban) struct RepairContext {
     /// Generations of the Pi sessions that are alive for the card. Only projections
-    /// outside this list are deleted; a live session keeps its row.
-    pub(in crate::kanban) live_pi_generations: Vec<String>,
+    /// outside this list are deleted; a live session keeps its row. `None` means the
+    /// caller cannot see the sessions, and a repair that needs that knowledge does
+    /// nothing rather than guessing.
+    pub(in crate::kanban) live_pi_generations: Option<Vec<String>>,
 }
 
 impl RepairContext {
-    pub(in crate::kanban) fn with_live_pi_generations(generations: Vec<String>) -> Self {
+    pub(in crate::kanban) fn with_live_pi_generations(generations: Option<Vec<String>>) -> Self {
         Self { live_pi_generations: generations }
     }
 }
@@ -1337,11 +1339,16 @@ pub(in crate::kanban) fn apply_repair(
                     .collect::<Result<Vec<_>, _>>()
                     .map_err(db_error)
             })?;
-            let stale = stale_lifecycle_generations(&stale, &context.live_pi_generations);
+            let fresh = || with_read_connection(|connection| evaluate(connection, card_id, GateContext::health()));
+            let Some(live) = context.live_pi_generations.as_deref() else {
+                // Without the live sessions this cannot tell an orphaned row from an open
+                // pane. Do nothing: the retirement path itself decides what may go.
+                return fresh();
+            };
+            let stale = stale_lifecycle_generations(&stale, live);
             if stale.is_empty() {
-                return Err(
-                    "No stale Pi lifecycle projection remains; refresh the card.".to_string(),
-                );
+                // Idempotent: there was nothing to clear.
+                return fresh();
             }
             with_board_mutation(|connection| {
                 let mut removed = 0usize;

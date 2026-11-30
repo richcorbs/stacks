@@ -520,7 +520,7 @@ pub async fn kanban_apply_card_repair(
         super::gate::apply_repair(
             &target,
             &repair_id,
-            &super::gate::RepairContext::with_live_pi_generations(live_generations),
+            &super::gate::RepairContext::with_live_pi_generations(Some(live_generations)),
         )
     })
     .await

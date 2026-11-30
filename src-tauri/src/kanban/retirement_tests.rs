@@ -220,6 +220,49 @@ fn retirement_fast_forwards_a_merged_on_the_forge_target_checkout() {
     assert_eq!(self_healing_repair(&verdict), Some("pull_target_checkout"));
 }
 
+///    The self-healing loop must read health with the same generation knowledge as the
+///    repair it triggers. Reading it blind reported a live projection as stale, and the
+///    generation-aware repair then found nothing to clear — failing card 2591's whole
+///    cleanup with "No stale Pi lifecycle projection remains".
+#[test]
+fn self_healing_reads_health_with_the_live_generations() {
+    let (root, target, source) = repository();
+    let tip = git_output(source.to_str().unwrap(), &["rev-parse", "HEAD"]).unwrap();
+    git_ok(&target, &["merge", "--no-ff", "feature", "-m", "merge"]);
+    let connection = database(&target);
+    card(&connection, "local:open", "done", 0);
+    connection
+        .execute(
+            "UPDATE kanban_cards SET completion_outcome='merged',done_entered_at=1 WHERE id='local:open'",
+            [],
+        )
+        .unwrap();
+    environment(&connection, "local:open", &target, &source, &tip);
+    connection
+        .execute(
+            "INSERT INTO card_pi_lifecycle(card_id,thread,generation,latest_event_order,latest_event_id)
+             VALUES ('local:open','work','gen-open',0,'gen-open:0')",
+            [],
+        )
+        .unwrap();
+
+    let repairs = |live: Option<&[String]>| -> Vec<String> {
+        let verdict = self_healing_verdict(&connection, "local:open", live).unwrap();
+        verdict
+            .blockers
+            .iter()
+            .map(|blocker| blocker.repair.id.as_str().to_string())
+            .collect()
+    };
+
+    // The pane is open and owns the row: nothing to self-heal, and no repair is offered
+    // that would find nothing to clear.
+    assert!(!repairs(Some(&["gen-open".to_string()])).contains(&"clear_stale_lifecycle".to_string()));
+    // The row's session is gone: the repair is offered and the loop applies it.
+    assert!(repairs(Some(&[])).contains(&"clear_stale_lifecycle".to_string()));
+    fs::remove_dir_all(root).unwrap();
+}
+
 ///    A stale lifecycle projection is an *automatic* repair, so retirement clears it
 ///    instead of refusing and pointing at a button on another tab. Card 2595 could not
 ///    be cleaned up for exactly this reason: the health verdict refused the Cleanup

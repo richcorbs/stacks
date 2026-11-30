@@ -419,9 +419,8 @@ pub(in crate::kanban) fn retire(
     // and try again. Destructive and network repairs are deliberately excluded.
     let live_pi_generations = context
         .pi
-        .and_then(|registry| crate::pi_rpc::card_pi_live_generations(registry, &card_id).ok())
-        .unwrap_or_default();
-    apply_self_healing_repairs(&card_id, &live_pi_generations)?;
+        .and_then(|registry| crate::pi_rpc::card_pi_live_generations(registry, &card_id).ok());
+    apply_self_healing_repairs(&card_id, live_pi_generations.as_deref())?;
 
     let checklist = if compares_checklist {
         with_read_connection(|connection| {
@@ -511,20 +510,38 @@ fn self_healing_repair(verdict: &super::gate::GateVerdict) -> Option<&'static st
     SELF_HEALING_REPAIRS.into_iter().find(|id| *id == found)
 }
 
-fn apply_self_healing_repairs(card_id: &str, live_pi_generations: &[String]) -> Result<(), String> {
+/// The verdict the self-healing loop reads. Health mode is the one that also refuses the
+/// workflow action later (`enforce_action`), so the repair must be found there. It gets
+/// the same generation knowledge as the repair it triggers: a health verdict that
+/// assumes no session exists reports a live projection as stale, and the repair would
+/// then find nothing to clear and fail the whole retirement.
+fn self_healing_verdict(
+    connection: &Connection,
+    card_id: &str,
+    live_pi_generations: Option<&[String]>,
+) -> Result<super::gate::GateVerdict, String> {
+    let mut context = super::gate::GateContext::health();
+    if let Some(generations) = live_pi_generations {
+        context = context.with_live_pi_generations(generations.to_vec());
+    }
+    super::gate::evaluate(connection, card_id, context)
+}
+
+fn apply_self_healing_repairs(
+    card_id: &str,
+    live_pi_generations: Option<&[String]>,
+) -> Result<(), String> {
     // Bounded: each pass either applies one repair or stops.
     for _ in 0..SELF_HEALING_REPAIRS.len() + 1 {
-        // Health mode is the verdict that also refuses the workflow action later
-        // (`enforce_action`), so the repair must be found there, not in the
-        // retirement checklist.
-        let verdict = with_read_connection(|connection| {
-            super::gate::evaluate(connection, card_id, super::gate::GateContext::health())
-        })?;
+        let verdict =
+            with_read_connection(|connection| self_healing_verdict(connection, card_id, live_pi_generations))?;
         let Some(repair) = self_healing_repair(&verdict) else { return Ok(()) };
         super::gate::apply_repair(
             card_id,
             repair,
-            &super::gate::RepairContext::with_live_pi_generations(live_pi_generations.to_vec()),
+            &super::gate::RepairContext::with_live_pi_generations(
+                live_pi_generations.map(|generations| generations.to_vec()),
+            ),
         )?;
     }
     Ok(())
