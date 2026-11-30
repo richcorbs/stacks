@@ -1444,6 +1444,13 @@ pub(in crate::kanban) fn pull_target_checkout(
             "The target checkout is on {current}, expected {target_branch}. Check out {target_branch} before pulling."
         ));
     }
+    // Re-read the remote first: a merge that landed on the forge is invisible to a
+    // stale remote-tracking ref, and a self-heal must not depend on the user having
+    // fetched. The fetch is best effort; the local ref may already be enough.
+    let _ = git_output(
+        &target_path,
+        &["fetch", "--quiet", "--no-tags", "origin", &target_branch],
+    );
     let remote = format!("origin/{target_branch}");
     let ancestor = git_status_success(
         &target_path,

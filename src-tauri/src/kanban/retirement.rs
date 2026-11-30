@@ -491,11 +491,17 @@ pub(in crate::kanban) fn retire(
 /// Repairs that only clear stale local state. Applying them is what "Automatic"
 /// means; `cleanup_orphaned_environment` is excluded because it is itself a
 /// retirement, and the network/checkout repairs stay explicit.
-const SELF_HEALING_REPAIRS: [&str; 2] = ["clear_stale_lifecycle", "repair_parent_metadata"];
+const SELF_HEALING_REPAIRS: [&str; 3] = [
+    "clear_stale_lifecycle",
+    "repair_parent_metadata",
+    "pull_target_checkout",
+];
 
 /// The repair this verdict can clear on its own. Everything else stays an explicit
-/// action: a needs-user repair is an instruction, and the network/checkout repairs
-/// must not run as a side effect of clicking Clean up.
+/// action: a needs-user repair is an instruction, and the destructive repairs (retire
+/// an orphaned environment, retry a provider sync) must not run as a side effect of
+/// clicking Clean up. Fast-forwarding a clean, merely-behind target checkout is a local
+/// no-op that keeps cleanup from turning a GitHub-side merge into a manual chore.
 fn self_healing_repair(verdict: &super::gate::GateVerdict) -> Option<&'static str> {
     let found = verdict
         .blockers

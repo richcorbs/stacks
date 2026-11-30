@@ -210,6 +210,16 @@ fn lifecycle_projection_is_judged_by_generation_not_by_session_presence() {
     fs::remove_dir_all(root).unwrap();
 }
 
+///    A card merged on the forge is a manual chore away from cleanup: the local target
+///    checkout has not pulled yet. Retirement fast-forwards it instead, because the
+///    merge is real and the checkout is clean.
+#[test]
+fn retirement_fast_forwards_a_merged_on_the_forge_target_checkout() {
+    let mut verdict = super::gate::GateVerdict::new();
+    verdict.push_code(super::gate::BlockerCode::TargetCheckoutBehind);
+    assert_eq!(self_healing_repair(&verdict), Some("pull_target_checkout"));
+}
+
 ///    A stale lifecycle projection is an *automatic* repair, so retirement clears it
 ///    instead of refusing and pointing at a button on another tab. Card 2595 could not
 ///    be cleaned up for exactly this reason: the health verdict refused the Cleanup
@@ -250,9 +260,12 @@ fn retirement_self_heals_a_stale_lifecycle_projection() {
 
     // A blocker whose repair is automatic but out of scope (pull the checkout, retry a
     // provider sync, retire an orphaned environment) is not applied by retirement.
-    for excluded in ["pull_target_checkout", "retry_provider_sync", "cleanup_orphaned_environment"] {
+    for excluded in ["retry_provider_sync", "cleanup_orphaned_environment"] {
         assert!(!SELF_HEALING_REPAIRS.contains(&excluded), "{excluded} must stay explicit");
     }
+    // A clean target checkout that is merely behind its remote is fast-forwarded, not
+    // turned into a manual pull: merges land on the forge, not in the local checkout.
+    assert!(SELF_HEALING_REPAIRS.contains(&"pull_target_checkout"));
     fs::remove_dir_all(root).unwrap();
 }
 
