@@ -411,6 +411,11 @@ pub(in crate::kanban) fn retire(
         request,
         RetirementRequest::RemoveCreation { .. } | RetirementRequest::RemoveOrphanedEnvironment { .. }
     );
+    // Clearing stale local state is safe and idempotent, so do it here instead of
+    // refusing and sending the operator to another surface to press a repair button
+    // and try again. Destructive and network repairs are deliberately excluded.
+    apply_self_healing_repairs(&card_id, &runtime_ids)?;
+
     let checklist = if compares_checklist {
         with_read_connection(|connection| {
             evaluate(connection, &card_id, mode, overrides, &runtime_ids)
@@ -474,6 +479,42 @@ pub(in crate::kanban) fn retire(
         }
     }
     result
+}
+
+/// Repairs that only clear stale local state. Applying them is what "Automatic"
+/// means; `cleanup_orphaned_environment` is excluded because it is itself a
+/// retirement, and the network/checkout repairs stay explicit.
+const SELF_HEALING_REPAIRS: [&str; 2] = ["clear_stale_lifecycle", "repair_parent_metadata"];
+
+/// The repair this verdict can clear on its own. Everything else stays an explicit
+/// action: a needs-user repair is an instruction, and the network/checkout repairs
+/// must not run as a side effect of clicking Clean up.
+fn self_healing_repair(verdict: &super::gate::GateVerdict) -> Option<&'static str> {
+    let found = verdict
+        .blockers
+        .iter()
+        .map(|blocker| blocker.repair.id.as_str())
+        .find(|id| SELF_HEALING_REPAIRS.contains(id))?;
+    SELF_HEALING_REPAIRS.into_iter().find(|id| *id == found)
+}
+
+fn apply_self_healing_repairs(card_id: &str, runtime_ids: &[String]) -> Result<(), String> {
+    // Bounded: each pass either applies one repair or stops.
+    for _ in 0..SELF_HEALING_REPAIRS.len() + 1 {
+        // Health mode is the verdict that also refuses the workflow action later
+        // (`enforce_action`), so the repair must be found there, not in the
+        // retirement checklist.
+        let verdict = with_read_connection(|connection| {
+            super::gate::evaluate(connection, card_id, super::gate::GateContext::health())
+        })?;
+        let Some(repair) = self_healing_repair(&verdict) else { return Ok(()) };
+        super::gate::apply_repair(
+            card_id,
+            repair,
+            &super::gate::RepairContext::with_runtime_ids(runtime_ids.to_vec()),
+        )?;
+    }
+    Ok(())
 }
 
 fn apply(

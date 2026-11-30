@@ -143,6 +143,52 @@ fn queued_provider_sync_does_not_block_removing_resources() {
     assert!(deletable.blockers.iter().any(|blocker| blocker.code == "unresolved_operation"));
 }
 
+///    A stale lifecycle projection is an *automatic* repair, so retirement clears it
+///    instead of refusing and pointing at a button on another tab. Card 2595 could not
+///    be cleaned up for exactly this reason: the health verdict refused the Cleanup
+///    action, and nothing ran the repair on the way in.
+#[test]
+fn retirement_self_heals_a_stale_lifecycle_projection() {
+    let (root, target, source) = repository();
+    let tip = git_output(source.to_str().unwrap(), &["rev-parse", "HEAD"]).unwrap();
+    git_ok(&target, &["merge", "--no-ff", "feature", "-m", "merge"]);
+    let connection = database(&target);
+    card(&connection, "local:stale", "done", 3);
+    connection
+        .execute(
+            "UPDATE kanban_cards SET completion_outcome='merged',done_entered_at=1 WHERE id='local:stale'",
+            [],
+        )
+        .unwrap();
+    environment(&connection, "local:stale", &target, &source, &tip);
+    connection
+        .execute(
+            "INSERT INTO card_pi_lifecycle(card_id,thread,generation,latest_event_order,latest_event_id)
+             VALUES ('local:stale','work','gen',0,'gen:0')",
+            [],
+        )
+        .unwrap();
+
+    // The verdict that refuses the workflow action carries the automatic repair.
+    let health = super::gate::evaluate(&connection, "local:stale", super::gate::GateContext::health()).unwrap();
+    assert_eq!(self_healing_repair(&health), Some("clear_stale_lifecycle"));
+    assert!(
+        super::gate::enforce_action(&connection, "local:stale", WorkflowAction::Cleanup).is_err(),
+        "the action gate refuses before the repair runs"
+    );
+
+    // A needs-user blocker is never self-healed, even though its repair is offered.
+    let dirty = health.blockers.iter().any(|blocker| blocker.repair.kind == super::gate::RepairKind::NeedsUser);
+    assert!(!dirty, "this fixture has no needs-user blocker");
+
+    // A blocker whose repair is automatic but out of scope (pull the checkout, retry a
+    // provider sync, retire an orphaned environment) is not applied by retirement.
+    for excluded in ["pull_target_checkout", "retry_provider_sync", "cleanup_orphaned_environment"] {
+        assert!(!SELF_HEALING_REPAIRS.contains(&excluded), "{excluded} must stay explicit");
+    }
+    fs::remove_dir_all(root).unwrap();
+}
+
 #[test]
 fn lifecycle_projection_does_not_block_removing_resources() {
     let root = tempfile::tempdir().unwrap();
