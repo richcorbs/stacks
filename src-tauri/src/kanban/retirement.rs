@@ -378,15 +378,18 @@ impl RetirementRequest {
     }
 }
 
+/// Sessions that are actually working, not merely open: an idle Pi pane or a shell
+/// sitting at its prompt must not hold a retirement back, and cleanup stops both on
+/// its way out anyway.
 fn runtime_ids_for(context: &RetirementContext<'_>, card_id: &str) -> Vec<String> {
     let mut ids = Vec::new();
     if let Some(pty) = context.pty {
-        if let Ok(mut values) = crate::pty::card_pty_runtime_ids(pty, card_id) {
+        if let Ok(mut values) = crate::pty::card_pty_busy_ids(pty, card_id) {
             ids.append(&mut values);
         }
     }
     if let Some(pi) = context.pi {
-        if let Ok(mut values) = crate::pi_rpc::card_pi_runtime_ids(pi, card_id) {
+        if let Ok(mut values) = crate::pi_rpc::card_pi_busy_ids(pi, card_id) {
             ids.append(&mut values);
         }
     }
@@ -414,7 +417,11 @@ pub(in crate::kanban) fn retire(
     // Clearing stale local state is safe and idempotent, so do it here instead of
     // refusing and sending the operator to another surface to press a repair button
     // and try again. Destructive and network repairs are deliberately excluded.
-    apply_self_healing_repairs(&card_id, &runtime_ids)?;
+    let live_pi_generations = context
+        .pi
+        .and_then(|registry| crate::pi_rpc::card_pi_live_generations(registry, &card_id).ok())
+        .unwrap_or_default();
+    apply_self_healing_repairs(&card_id, &live_pi_generations)?;
 
     let checklist = if compares_checklist {
         with_read_connection(|connection| {
@@ -498,7 +505,7 @@ fn self_healing_repair(verdict: &super::gate::GateVerdict) -> Option<&'static st
     SELF_HEALING_REPAIRS.into_iter().find(|id| *id == found)
 }
 
-fn apply_self_healing_repairs(card_id: &str, runtime_ids: &[String]) -> Result<(), String> {
+fn apply_self_healing_repairs(card_id: &str, live_pi_generations: &[String]) -> Result<(), String> {
     // Bounded: each pass either applies one repair or stops.
     for _ in 0..SELF_HEALING_REPAIRS.len() + 1 {
         // Health mode is the verdict that also refuses the workflow action later
@@ -511,7 +518,7 @@ fn apply_self_healing_repairs(card_id: &str, runtime_ids: &[String]) -> Result<(
         super::gate::apply_repair(
             card_id,
             repair,
-            &super::gate::RepairContext::with_runtime_ids(runtime_ids.to_vec()),
+            &super::gate::RepairContext::with_live_pi_generations(live_pi_generations.to_vec()),
         )?;
     }
     Ok(())

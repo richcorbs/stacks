@@ -24,9 +24,21 @@ pub fn kanban_card_events(id: String, cursor: Option<CardEventCursor>, limit: Op
 
 #[tauri::command]
 pub async fn kanban_environment_health(
+    app: tauri::AppHandle,
     card_ids: Vec<String>,
 ) -> Result<Vec<CardEnvironmentHealth>, String> {
-    kanban_environment_health_operation(card_ids).await
+    use tauri::Manager;
+    let pi = app.state::<Mutex<PiRpcRegistry>>();
+    let live_generations = card_ids
+        .iter()
+        .map(|card_id| {
+            (
+                card_id.clone(),
+                crate::pi_rpc::card_pi_live_generations(pi.inner(), card_id).unwrap_or_default(),
+            )
+        })
+        .collect();
+    kanban_environment_health_operation(live_generations, card_ids).await
 }
 
 #[tauri::command]
@@ -501,16 +513,14 @@ pub async fn kanban_apply_card_repair(
             super::gate::environment_health(connection, &card_id)
         });
     }
-    let pty = app.state::<Mutex<PtyRegistry>>();
     let pi = app.state::<Mutex<PiRpcRegistry>>();
-    let mut runtime_ids = crate::pty::card_pty_runtime_ids(pty.inner(), &card_id)?;
-    runtime_ids.extend(crate::pi_rpc::card_pi_runtime_ids(pi.inner(), &card_id)?);
+    let live_generations = crate::pi_rpc::card_pi_live_generations(pi.inner(), &card_id)?;
     let target = card_id.clone();
     let verdict = tauri::async_runtime::spawn_blocking(move || {
         super::gate::apply_repair(
             &target,
             &repair_id,
-            &super::gate::RepairContext::with_runtime_ids(runtime_ids),
+            &super::gate::RepairContext::with_live_pi_generations(live_generations),
         )
     })
     .await

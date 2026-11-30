@@ -47,6 +47,53 @@ impl PiRpcHandle {
     }
 }
 
+/// Pi sessions for this card that are doing work right now (starting, running a turn,
+/// tools, queued input). An open pane that has settled is not included.
+pub(crate) fn card_pi_busy_ids(
+    registry: &Mutex<PiRpcRegistry>,
+    card_id: &str,
+) -> Result<Vec<String>, String> {
+    let guard = registry
+        .lock()
+        .map_err(|_| "Pi session registry lock poisoned".to_string())?;
+    let mut ids: Vec<String> = guard
+        .starting
+        .iter()
+        .filter(|id| crate::kanban::card_pi_owner(id).as_deref() == Some(card_id))
+        .cloned()
+        .collect();
+    ids.extend(guard.sessions.iter().filter_map(|(id, handle)| {
+        if crate::kanban::card_pi_owner(id).as_deref() != Some(card_id) {
+            return None;
+        }
+        let busy = handle
+            .lifecycle
+            .lock()
+            .map(|state| !state.eligible())
+            .unwrap_or(true);
+        busy.then(|| id.clone())
+    }));
+    Ok(ids)
+}
+
+/// Generations of the Pi sessions that are actually alive for this card. A lifecycle
+/// projection whose generation is absent from this list is stale: it belongs to a
+/// session that is gone, even when another session (an idle pane) exists.
+pub(crate) fn card_pi_live_generations(
+    registry: &Mutex<PiRpcRegistry>,
+    card_id: &str,
+) -> Result<Vec<String>, String> {
+    let guard = registry
+        .lock()
+        .map_err(|_| "Pi session registry lock poisoned".to_string())?;
+    Ok(guard
+        .sessions
+        .iter()
+        .filter(|(id, _)| crate::kanban::card_pi_owner(id).as_deref() == Some(card_id))
+        .map(|(_, handle)| handle.generation.clone())
+        .collect())
+}
+
 pub(crate) fn card_pi_runtime_ids(
     registry: &Mutex<PiRpcRegistry>,
     card_id: &str,

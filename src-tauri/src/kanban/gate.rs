@@ -377,9 +377,9 @@ impl GateVerdict {
     /// and `disabled_reason` cannot disagree.
     pub(in crate::kanban) fn blocker_for(&self, action: WorkflowAction) -> Option<&Blocker> {
         let steps = gate_steps_for_action(action)?;
-        self.blockers
-            .iter()
-            .find(|blocker| steps.contains(&blocker.step))
+        self.blockers.iter().find(|blocker| {
+            steps.contains(&blocker.step) && !is_runtime_dependent(blocker.code)
+        })
     }
 
     /// Health's response shape: copy, step and repair for every blocker.
@@ -398,6 +398,14 @@ impl GateVerdict {
                 .collect(),
         }
     }
+}
+
+/// Blockers whose truth depends on live process state. A board mutation evaluates the
+/// gate without a runtime view, so enforcing one of these would refuse every card that
+/// merely has a lifecycle row. Health reports them (with generations when it can), the
+/// retirement path repairs them.
+fn is_runtime_dependent(code: BlockerCode) -> bool {
+    matches!(code, BlockerCode::StaleLifecycleProjection)
 }
 
 /// Which actions a blocker step can disable. Deliberately narrow: human decision
@@ -436,6 +444,9 @@ pub(in crate::kanban) struct GateContext {
     pub(in crate::kanban) mode: GateMode,
     pub(in crate::kanban) overrides: RetirementOverride,
     pub(in crate::kanban) runtime_ids: Vec<String>,
+    /// Generations of the Pi sessions that are alive for this card, when the caller
+    /// can supply them. `None` means unknown, and the older rule applies.
+    pub(in crate::kanban) live_pi_generations: Option<Vec<String>>,
 }
 
 impl GateContext {
@@ -444,6 +455,7 @@ impl GateContext {
             mode: GateMode::Health,
             overrides: RetirementOverride::default(),
             runtime_ids: Vec::new(),
+            live_pi_generations: None,
         }
     }
 
@@ -452,6 +464,7 @@ impl GateContext {
             mode: GateMode::Action(action),
             overrides: RetirementOverride::default(),
             runtime_ids: Vec::new(),
+            live_pi_generations: None,
         }
     }
 
@@ -464,7 +477,15 @@ impl GateContext {
             mode: GateMode::Retire(mode),
             overrides,
             runtime_ids: runtime_ids.to_vec(),
+            live_pi_generations: None,
         }
+    }
+
+    /// The Pi sessions that are alive for the card, so a lifecycle projection can be
+    /// judged stale by generation instead of by "is any session open".
+    pub(in crate::kanban) fn with_live_pi_generations(mut self, generations: Vec<String>) -> Self {
+        self.live_pi_generations = Some(generations);
+        self
     }
 
     pub(in crate::kanban) fn retention(overrides: RetirementOverride) -> Self {
@@ -472,6 +493,7 @@ impl GateContext {
             mode: GateMode::Retention,
             overrides,
             runtime_ids: Vec::new(),
+            live_pi_generations: None,
         }
     }
 }
@@ -630,7 +652,23 @@ fn evaluate_health(
                 |row| Ok((row.get(0)?, row.get(1)?)),
             )
             .map_err(db_error)?;
-        if lifecycle_rows > 0 && context.runtime_ids.is_empty() {
+        // A projection is stale when the session it belongs to is gone. An idle Pi
+        // pane (a session that exists but is not working) is not a reason to block:
+        // cleanup stops it as part of removing the environment.
+        let stale_lifecycle = match &context.live_pi_generations {
+            Some(live) => {
+                let rows = connection
+                    .prepare("SELECT generation FROM card_pi_lifecycle WHERE card_id=?1")
+                    .map_err(db_error)?
+                    .query_map([card_id], |row| row.get::<_, String>(0))
+                    .map_err(db_error)?
+                    .collect::<Result<Vec<_>, _>>()
+                    .map_err(db_error)?;
+                rows.iter().any(|generation| !live.contains(generation))
+            }
+            None => lifecycle_rows > 0 && context.runtime_ids.is_empty(),
+        };
+        if stale_lifecycle {
             verdict.push_code(BlockerCode::StaleLifecycleProjection);
         }
         if pending_provider_sync > 0 {
@@ -1221,17 +1259,45 @@ pub(in crate::kanban) fn environment_health(
     connection: &Connection,
     card_id: &str,
 ) -> Result<CardEnvironmentHealth, String> {
-    let verdict = evaluate(connection, card_id, GateContext::health())?;
+    environment_health_with_live_pi_generations(connection, card_id, None)
+}
+
+/// Health with the Pi sessions that are actually alive, so an open pane is not
+/// reported as a stale projection.
+pub(in crate::kanban) fn environment_health_with_live_pi_generations(
+    connection: &Connection,
+    card_id: &str,
+    live_pi_generations: Option<Vec<String>>,
+) -> Result<CardEnvironmentHealth, String> {
+    let mut context = GateContext::health();
+    if let Some(generations) = live_pi_generations {
+        context = context.with_live_pi_generations(generations);
+    }
+    let verdict = evaluate(connection, card_id, context)?;
     Ok(verdict.issues(card_id))
 }
 
+/// Projections whose session is gone. A live generation keeps its row: deleting it
+/// would make that session's later lifecycle events fail as unregistered.
+pub(in crate::kanban) fn stale_lifecycle_generations(
+    rows: &[String],
+    live_pi_generations: &[String],
+) -> Vec<String> {
+    rows.iter()
+        .filter(|generation| !live_pi_generations.contains(generation))
+        .cloned()
+        .collect()
+}
+
 pub(in crate::kanban) struct RepairContext {
-    pub(in crate::kanban) runtime_ids: Vec<String>,
+    /// Generations of the Pi sessions that are alive for the card. Only projections
+    /// outside this list are deleted; a live session keeps its row.
+    pub(in crate::kanban) live_pi_generations: Vec<String>,
 }
 
 impl RepairContext {
-    pub(in crate::kanban) fn with_runtime_ids(runtime_ids: Vec<String>) -> Self {
-        Self { runtime_ids }
+    pub(in crate::kanban) fn with_live_pi_generations(generations: Vec<String>) -> Self {
+        Self { live_pi_generations: generations }
     }
 }
 
@@ -1259,16 +1325,34 @@ pub(in crate::kanban) fn apply_repair(
             with_board_mutation(super::hygiene::repair_stale_parent_metadata)?;
         }
         RepairId::ClearStaleLifecycle => {
-            if !context.runtime_ids.clone().is_empty() {
+            // Delete only the projections whose session is gone. An idle pane owns a
+            // live generation and must keep its row, or its later lifecycle events
+            // would be rejected as unregistered.
+            let stale: Vec<String> = with_read_connection(|connection| {
+                connection
+                    .prepare("SELECT generation FROM card_pi_lifecycle WHERE card_id=?1")
+                    .map_err(db_error)?
+                    .query_map([card_id], |row| row.get::<_, String>(0))
+                    .map_err(db_error)?
+                    .collect::<Result<Vec<_>, _>>()
+                    .map_err(db_error)
+            })?;
+            let stale = stale_lifecycle_generations(&stale, &context.live_pi_generations);
+            if stale.is_empty() {
                 return Err(
-                    "A Pi session is still running for this card; stop it before clearing the lifecycle projection."
-                        .to_string(),
+                    "No stale Pi lifecycle projection remains; refresh the card.".to_string(),
                 );
             }
             with_board_mutation(|connection| {
-                let removed = connection
-                    .execute("DELETE FROM card_pi_lifecycle WHERE card_id=?1", [card_id])
-                    .map_err(db_error)?;
+                let mut removed = 0usize;
+                for generation in &stale {
+                    removed += connection
+                        .execute(
+                            "DELETE FROM card_pi_lifecycle WHERE card_id=?1 AND generation=?2",
+                            params![card_id, generation],
+                        )
+                        .map_err(db_error)?;
+                }
                 if removed > 0 {
                     connection
                         .execute(

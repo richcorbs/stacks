@@ -143,6 +143,73 @@ fn queued_provider_sync_does_not_block_removing_resources() {
     assert!(deletable.blockers.iter().any(|blocker| blocker.code == "unresolved_operation"));
 }
 
+///    An idle Pi pane is a live session with a generation, not a stale projection.
+///    Card 2597 could not be cleaned up at all while its chat pane was open: the row
+///    could not be cleared (a session existed) and Cleanup was refused because the row
+///    existed. Staleness is judged by generation, and the action gate no longer refuses
+///    on a question it cannot answer.
+#[test]
+fn lifecycle_projection_is_judged_by_generation_not_by_session_presence() {
+    let (root, target, source) = repository();
+    let tip = git_output(source.to_str().unwrap(), &["rev-parse", "HEAD"]).unwrap();
+    git_ok(&target, &["merge", "--no-ff", "feature", "-m", "merge"]);
+    let connection = database(&target);
+    card(&connection, "local:live", "done", 0);
+    connection
+        .execute(
+            "UPDATE kanban_cards SET completion_outcome='merged',done_entered_at=1 WHERE id='local:live'",
+            [],
+        )
+        .unwrap();
+    environment(&connection, "local:live", &target, &source, &tip);
+    for generation in ["gen-live", "gen-gone"] {
+        connection
+            .execute(
+                "INSERT INTO card_pi_lifecycle(card_id,thread,generation,latest_event_order,latest_event_id)
+                 VALUES ('local:live','work',?1,0,?1)",
+                [generation],
+            )
+            .unwrap();
+    }
+
+    let stale = |live: Option<Vec<String>>| -> Vec<String> {
+        let banner = super::gate::environment_health_with_live_pi_generations(
+            &connection,
+            "local:live",
+            live,
+        )
+        .unwrap();
+        banner
+            .issues
+            .into_iter()
+            .filter(|issue| issue.code == "stale_lifecycle_projection")
+            .map(|issue| issue.code)
+            .collect()
+    };
+    let flagged = |codes: Vec<String>| !codes.is_empty();
+
+    // Only the dead session's projection is stale; the live pane keeps its row.
+    assert!(flagged(stale(Some(vec!["gen-live".into()]))));
+    assert!(!flagged(stale(Some(vec![
+        "gen-live".into(),
+        "gen-gone".into()
+    ]))));
+    assert!(flagged(stale(None)));
+
+    // The action gate never refuses on live-session knowledge it does not have.
+    assert!(super::gate::enforce_action(&connection, "local:live", WorkflowAction::Cleanup).is_ok());
+
+    // The repair removes exactly the dead generations.
+    assert_eq!(
+        super::gate::stale_lifecycle_generations(
+            &["gen-live".to_string(), "gen-gone".to_string()],
+            &["gen-live".to_string()],
+        ),
+        vec!["gen-gone".to_string()]
+    );
+    fs::remove_dir_all(root).unwrap();
+}
+
 ///    A stale lifecycle projection is an *automatic* repair, so retirement clears it
 ///    instead of refusing and pointing at a button on another tab. Card 2595 could not
 ///    be cleaned up for exactly this reason: the health verdict refused the Cleanup
@@ -173,8 +240,8 @@ fn retirement_self_heals_a_stale_lifecycle_projection() {
     let health = super::gate::evaluate(&connection, "local:stale", super::gate::GateContext::health()).unwrap();
     assert_eq!(self_healing_repair(&health), Some("clear_stale_lifecycle"));
     assert!(
-        super::gate::enforce_action(&connection, "local:stale", WorkflowAction::Cleanup).is_err(),
-        "the action gate refuses before the repair runs"
+        super::gate::enforce_action(&connection, "local:stale", WorkflowAction::Cleanup).is_ok(),
+        "the action gate must not refuse on live-session knowledge it does not have"
     );
 
     // A needs-user blocker is never self-healed, even though its repair is offered.

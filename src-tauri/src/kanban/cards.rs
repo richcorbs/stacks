@@ -32,13 +32,24 @@ pub(in crate::kanban) fn kanban_card_snapshot_operation(
 }
 
 pub(in crate::kanban) async fn kanban_environment_health_operation(
+    live_generations: Vec<(String, Vec<String>)>,
     card_ids: Vec<String>,
 ) -> Result<Vec<CardEnvironmentHealth>, String> {
     tauri::async_runtime::spawn_blocking(move || {
         with_read_connection(|connection| {
             card_ids
                 .iter()
-                .map(|card_id| environment_health(connection, card_id))
+                .map(|card_id| {
+                    let generations = live_generations
+                        .iter()
+                        .find(|(id, _)| id == card_id)
+                        .map(|(_, generations)| generations.clone());
+                    environment_health_with_live_pi_generations(
+                        connection,
+                        card_id,
+                        generations,
+                    )
+                })
                 .collect()
         })
     })

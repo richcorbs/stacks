@@ -40,11 +40,25 @@ pub(in crate::kanban) fn validate_card_environment_project(
 }
 
 /// The environment banner reads the gate verdict; it does not own a checklist.
+/// Health without a runtime view: used by tests and by callers that have no registry.
+#[cfg(test)]
 pub(in crate::kanban) fn environment_health(
     connection: &Connection,
     card_id: &str,
 ) -> Result<CardEnvironmentHealth, String> {
     super::gate::environment_health(connection, card_id)
+}
+
+pub(in crate::kanban) fn environment_health_with_live_pi_generations(
+    connection: &Connection,
+    card_id: &str,
+    live_pi_generations: Option<Vec<String>>,
+) -> Result<CardEnvironmentHealth, String> {
+    super::gate::environment_health_with_live_pi_generations(
+        connection,
+        card_id,
+        live_pi_generations,
+    )
 }
 
 pub(in crate::kanban) fn unix_timestamp() -> i64 {

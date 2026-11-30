@@ -293,6 +293,22 @@ pub(crate) fn card_pty_runtime_ids(
         .collect())
 }
 
+/// PTY sessions for this card with a foreground child (or a managed service): a shell
+/// idling at its prompt is not working and must not hold a retirement back.
+pub(crate) fn card_pty_busy_ids(
+    registry: &Mutex<PtyRegistry>,
+    card_id: &str,
+) -> Result<Vec<String>, String> {
+    let guard = registry
+        .lock()
+        .map_err(|_| "PTY registry lock poisoned".to_string())?;
+    Ok(guard
+        .busy_terminals()
+        .into_iter()
+        .filter(|id| crate::kanban::card_terminal_owner(id).as_deref() == Some(card_id))
+        .collect())
+}
+
 pub(crate) fn kill_ptys(
     registry: &Mutex<PtyRegistry>,
     terminal_ids: &[String],
