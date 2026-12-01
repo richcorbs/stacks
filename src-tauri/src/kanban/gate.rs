@@ -1446,11 +1446,15 @@ pub(in crate::kanban) fn apply_repair(
     with_read_connection(|connection| evaluate(connection, card_id, GateContext::health()))
 }
 
+/// The repair button. Runs inside a board mutation, so it can record what it did.
 pub(in crate::kanban) fn pull_target_checkout(
     connection: &Connection,
     card_id: &str,
 ) -> Result<(), String> {
-    fast_forward_target_checkout(connection, card_id, true).map(|_| ())
+    if fast_forward_target_checkout(connection, card_id, true)? {
+        record_target_pull(connection, card_id)?;
+    }
+    Ok(())
 }
 
 /// Bring the target checkout up to date as part of ending a card, without asking. The
@@ -1464,8 +1468,39 @@ pub(in crate::kanban) fn pull_target_checkout(
 pub(in crate::kanban) fn sync_target_checkout(
     connection: &Connection,
     card_id: &str,
+) -> Result<bool, String> {
+    fast_forward_target_checkout(connection, card_id, false)
+}
+
+/// Record an automatic pull on the card, so the timeline shows what cleanup did. Split
+/// from the fast-forward itself: the pull runs on a read-only connection, the event does
+/// not.
+pub(in crate::kanban) fn record_target_pull(
+    connection: &Connection,
+    card_id: &str,
 ) -> Result<(), String> {
-    fast_forward_target_checkout(connection, card_id, false).map(|_| ())
+    let (target_branch, source) = connection
+        .query_row(
+            "SELECT COALESCE(e.target_branch,p.target_branch,'main'),e.worktree_path
+             FROM kanban_cards c JOIN projects p ON p.id=c.project_id
+             LEFT JOIN card_environments e ON e.card_id=c.id WHERE c.id=?1",
+            [card_id],
+            |row| Ok((row.get::<_, String>(0)?, row.get::<_, Option<String>>(1)?)),
+        )
+        .map_err(db_error)?;
+    let remote = format!("origin/{target_branch}");
+    let summary = match source.as_deref() {
+        Some(source) => format!("Pulled {remote} into the target checkout while cleaning up {source}"),
+        None => format!("Pulled {remote} into the target checkout"),
+    };
+    connection
+        .execute(
+            "INSERT INTO card_events(card_id,created_at,actor,event_type,outcome,summary)
+             VALUES (?1,?2,'user','pull_target_checkout','success',?3)",
+            params![card_id, unix_timestamp(), summary],
+        )
+        .map(|_| ())
+        .map_err(db_error)
 }
 
 /// `strict` is the repair button: it explains every refusal. Lenient is cleanup: it does
@@ -1559,19 +1594,7 @@ fn fast_forward_target_checkout(
         }
         return Err(format!("Could not fast-forward the target checkout: {error}"));
     }
-    let summary = match source.as_deref() {
-        Some(source) => format!(
-            "Pulled {remote} into the target checkout while cleaning up {source}"
-        ),
-        None => format!("Pulled {remote} into the target checkout"),
-    };
-    connection
-        .execute(
-            "INSERT INTO card_events(card_id,created_at,actor,event_type,outcome,summary)
-             VALUES (?1,?2,'user','pull_target_checkout','success',?3)",
-            params![card_id, unix_timestamp(), summary],
-        )
-        .map_err(db_error)?;
+    let _ = source;
     Ok(true)
 }
 

@@ -140,10 +140,13 @@ fn cleaning_up_always_pulls_the_target_checkout_first() {
     let before = evaluate(&db, "sync-me", GateContext::health()).unwrap();
     assert_eq!(code_set(&before), vec!["target_checkout_behind"]);
 
-    sync_target_checkout(&db, "sync-me").unwrap();
+    assert!(sync_target_checkout(&db, "sync-me").unwrap(), "the pull happened");
     assert_eq!(git(&target, &["rev-parse", "HEAD"]), merged);
     let after = evaluate(&db, "sync-me", GateContext::health()).unwrap();
     assert!(code_set(&after).is_empty(), "{:?}", code_set(&after));
+    // The pull and its record are separate steps: the pull needs no write connection.
+    assert!(!sync_target_checkout(&db, "sync-me").unwrap(), "already up to date");
+    record_target_pull(&db, "sync-me").unwrap();
 
     let events: i64 = db
         .query_row("SELECT COUNT(*) FROM card_events WHERE card_id='sync-me' AND event_type='pull_target_checkout'", [], |r| r.get(0))

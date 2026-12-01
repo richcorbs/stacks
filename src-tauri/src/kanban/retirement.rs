@@ -422,9 +422,15 @@ pub(in crate::kanban) fn retire(
     // what keeps "pull the target first" out of the operator's day. Best effort: a dirty
     // or diverged checkout is left alone and reported by the gate on its own terms.
     if mode == RetirementMode::RemoveResources {
-        let _ = with_read_connection(|connection| {
+        let pulled = with_read_connection(|connection| {
             super::gate::sync_target_checkout(connection, &card_id)
-        });
+        })
+        .unwrap_or(false);
+        if pulled {
+            let _ = with_write_connection(|connection| {
+                super::gate::record_target_pull(connection, &card_id)
+            });
+        }
     }
 
     let live_pi_generations = context
@@ -541,7 +547,13 @@ pub(in crate::kanban) fn self_heal_before_ending(
     card_id: &str,
     pi: &Mutex<crate::pi_rpc::PiRpcRegistry>,
 ) -> Result<(), String> {
-    let _ = with_read_connection(|connection| super::gate::sync_target_checkout(connection, card_id));
+    let pulled = with_read_connection(|connection| {
+        super::gate::sync_target_checkout(connection, card_id)
+    })
+    .unwrap_or(false);
+    if pulled {
+        let _ = with_write_connection(|connection| super::gate::record_target_pull(connection, card_id));
+    }
     let live = crate::pi_rpc::card_pi_live_generations(pi, card_id).ok();
     apply_self_healing_repairs(card_id, live.as_deref())
 }
