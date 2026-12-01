@@ -301,14 +301,45 @@ fn retirement_self_heals_a_stale_lifecycle_projection() {
     let dirty = health.blockers.iter().any(|blocker| blocker.repair.kind == super::gate::RepairKind::NeedsUser);
     assert!(!dirty, "this fixture has no needs-user blocker");
 
-    // A blocker whose repair is automatic but out of scope (pull the checkout, retry a
-    // provider sync, retire an orphaned environment) is not applied by retirement.
-    for excluded in ["retry_provider_sync", "cleanup_orphaned_environment"] {
-        assert!(!SELF_HEALING_REPAIRS.contains(&excluded), "{excluded} must stay explicit");
+    // Only the two documented exceptions stay explicit: one destroys an environment,
+    // the other talks to the tracker. Everything else the gate calls automatic is
+    // applied on the way in — that inversion keeps this class of dead end from
+    // recurring, because a new automatic repair needs no patch here.
+    fn verdict_offering(repair: super::gate::RepairId) -> super::gate::GateVerdict {
+        let mut verdict = super::gate::GateVerdict::new();
+        verdict.blockers.push(super::gate::Blocker {
+            code: super::gate::BlockerCode::TargetCheckoutBehind,
+            message: String::new(),
+            step: super::gate::GateAction::Cleanup,
+            repair: super::gate::Repair {
+                id: repair.as_str().to_string(),
+                label: repair.label().to_string(),
+                kind: repair.kind(),
+                effect: String::new(),
+            },
+        });
+        verdict
     }
-    // A clean target checkout that is merely behind its remote is fast-forwarded, not
-    // turned into a manual pull: merges land on the forge, not in the local checkout.
-    assert!(SELF_HEALING_REPAIRS.contains(&"pull_target_checkout"));
+
+    for excluded in super::gate::EXPLICIT_ONLY_REPAIRS {
+        let repair = super::gate::RepairId::from_str(excluded).unwrap();
+        assert_eq!(repair.kind(), super::gate::RepairKind::Automatic, "{excluded} must be automatic to need an exception");
+        assert_eq!(self_healing_repair(&verdict_offering(repair)), None, "{excluded} must stay explicit");
+    }
+    for repair in super::gate::RepairId::ALL {
+        let applied = self_healing_repair(&verdict_offering(*repair));
+        match repair.kind() {
+            super::gate::RepairKind::NeedsUser => {
+                assert_eq!(applied, None, "{} needs a human", repair.as_str())
+            }
+            super::gate::RepairKind::Automatic => assert_eq!(
+                applied.is_some(),
+                !super::gate::EXPLICIT_ONLY_REPAIRS.contains(&repair.as_str()),
+                "automatic repair {} must be applied by retirement unless documented",
+                repair.as_str()
+            ),
+        }
+    }
     fs::remove_dir_all(root).unwrap();
 }
 

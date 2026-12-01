@@ -924,6 +924,18 @@ fn evaluate_health(
                 if recorded != current {
                     verdict.push_code(BlockerCode::SourceRevisionChanged);
                 } else {
+                    // The forge is the authority on whether a pull request merged; local
+                    // ancestry is only a cache. Card 2600 was refused minutes after its PR
+                    // merged because the remote-tracking ref had not been refreshed yet, and
+                    // "the revision is gone" is not something a human can repair by looking.
+                    let merged_pull_request: bool = connection
+                        .query_row(
+                            "SELECT EXISTS(SELECT 1 FROM card_pull_requests WHERE card_id=?1 AND state='merged' AND head_revision=?2)",
+                            params![card_id, current],
+                            |row| row.get::<_, i64>(0),
+                        )
+                        .map_err(db_error)?
+                        != 0;
                     match git_status_success(target, &["merge-base", "--is-ancestor", current, "HEAD"]) {
                         // Pull requests are merged on the forge, so a primary checkout that has
                         // not been pulled yet still reports the merge as missing. Distinguish
@@ -937,6 +949,16 @@ fn evaluate_health(
                             format!(
                                 "The merged revision is on origin/{}, but the target checkout is behind it; pull {0} before cleaning up.",
                                 target_branch.unwrap_or_default()
+                            ),
+                            GateAction::Cleanup,
+                        ),
+                        // Same repair, older remote view: the pull request merged with this
+                        // exact head, so the checkout needs a pull rather than a human.
+                        Ok(false) if merged_pull_request => verdict.push(
+                            BlockerCode::TargetCheckoutBehind,
+                            format!(
+                                "Pull request merged with this revision, but the target checkout has not pulled {} yet.",
+                                target_branch.unwrap_or("the target branch")
                             ),
                             GateAction::Cleanup,
                         ),
@@ -1288,6 +1310,13 @@ pub(in crate::kanban) fn stale_lifecycle_generations(
         .cloned()
         .collect()
 }
+
+/// The repairs retirement leaves to an explicit click even though the gate calls them
+/// automatic. Everything else that is `Automatic` is applied on the way in: three cards
+/// in a row were blocked by an automatic repair that retirement did not run, and each
+/// one cost a patch. A new automatic repair must not need a second patch.
+pub(in crate::kanban) const EXPLICIT_ONLY_REPAIRS: [&str; 2] =
+    ["cleanup_orphaned_environment", "retry_provider_sync"];
 
 pub(in crate::kanban) struct RepairContext {
     /// Generations of the Pi sessions that are alive for the card. Only projections

@@ -490,24 +490,21 @@ pub(in crate::kanban) fn retire(
 /// Repairs that only clear stale local state. Applying them is what "Automatic"
 /// means; `cleanup_orphaned_environment` is excluded because it is itself a
 /// retirement, and the network/checkout repairs stay explicit.
-const SELF_HEALING_REPAIRS: [&str; 3] = [
-    "clear_stale_lifecycle",
-    "repair_parent_metadata",
-    "pull_target_checkout",
-];
-
-/// The repair this verdict can clear on its own. Everything else stays an explicit
-/// action: a needs-user repair is an instruction, and the destructive repairs (retire
-/// an orphaned environment, retry a provider sync) must not run as a side effect of
-/// clicking Clean up. Fast-forwarding a clean, merely-behind target checkout is a local
-/// no-op that keeps cleanup from turning a GitHub-side merge into a manual chore.
+/// The repair this verdict can clear on its own: every repair the gate marks Automatic,
+/// minus the explicit-only exceptions. Inverting the policy is the point — a whitelist
+/// meant every new blocker needed a patch here before a card could end, which is how
+/// 2595, 2597, 2591 and 2600 each became a manual chore. Needs-user repairs stay
+/// instructions, never silent mutations.
 fn self_healing_repair(verdict: &super::gate::GateVerdict) -> Option<&'static str> {
-    let found = verdict
+    verdict
         .blockers
         .iter()
-        .map(|blocker| blocker.repair.id.as_str())
-        .find(|id| SELF_HEALING_REPAIRS.contains(id))?;
-    SELF_HEALING_REPAIRS.into_iter().find(|id| *id == found)
+        .filter_map(|blocker| super::gate::RepairId::from_str(&blocker.repair.id))
+        .find(|id| {
+            id.kind() == super::gate::RepairKind::Automatic
+                && !super::gate::EXPLICIT_ONLY_REPAIRS.contains(&id.as_str())
+        })
+        .map(|id| id.as_str())
 }
 
 /// The verdict the self-healing loop reads. Health mode is the one that also refuses the
@@ -527,12 +524,23 @@ fn self_healing_verdict(
     super::gate::evaluate(connection, card_id, context)
 }
 
+/// Clear every automatic, non-explicit blocker before the operator is shown a verdict.
+/// The preflight exists to describe what a human must decide, not to hand back chores the
+/// app can finish itself.
+pub(in crate::kanban) fn self_heal_before_ending(
+    card_id: &str,
+    pi: &Mutex<crate::pi_rpc::PiRpcRegistry>,
+) -> Result<(), String> {
+    let live = crate::pi_rpc::card_pi_live_generations(pi, card_id).ok();
+    apply_self_healing_repairs(card_id, live.as_deref())
+}
+
 fn apply_self_healing_repairs(
     card_id: &str,
     live_pi_generations: Option<&[String]>,
 ) -> Result<(), String> {
     // Bounded: each pass either applies one repair or stops.
-    for _ in 0..SELF_HEALING_REPAIRS.len() + 1 {
+    for _ in 0..super::gate::RepairId::ALL.len() + 1 {
         let verdict =
             with_read_connection(|connection| self_healing_verdict(connection, card_id, live_pi_generations))?;
         let Some(repair) = self_healing_repair(&verdict) else { return Ok(()) };

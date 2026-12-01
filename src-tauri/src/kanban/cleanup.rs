@@ -458,6 +458,10 @@ pub(in crate::kanban) async fn kanban_cleanup_preflight_operation(
     let refresh_error = refresh_cleanup_pr_evidence(&id);
     let pty = app.state::<Mutex<PtyRegistry>>();
     let pi = app.state::<Mutex<PiRpcRegistry>>();
+    // Finish what the app can finish (pull a target checkout the merge landed on,
+    // clear a projection whose session is gone) before asking the operator to decide.
+    // A failure here is not fatal: the blocker below still names its repair.
+    let _ = super::retirement::self_heal_before_ending(&id, pi.inner());
     let mut report = cleanup_preflight(&id, pty.inner(), pi.inner())?;
     if let Some(error) = refresh_error.filter(|_| !report.merged) {
         record_blocker(&mut report, BlockerCode::MergedPrEvidenceUnavailable, format!("Merged-PR evidence could not be refreshed: {error}"));

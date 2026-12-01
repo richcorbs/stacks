@@ -102,6 +102,86 @@ fn git_fixture() -> (tempfile::TempDir, PathBuf, PathBuf) {
     (root, target, source)
 }
 
+/// Card 2600: the pull request merged minutes before cleanup, so the local
+/// remote-tracking ref had not seen the merge yet. Reporting that as "the merged
+/// revision is no longer reachable" sent the operator to inspect history for something
+/// that was not wrong. The forge record is the authority; the local checkout only needs
+/// a pull.
+#[test]
+fn a_merge_the_remote_ref_has_not_seen_yet_is_a_pull_not_a_rewritten_history() {
+    let (root, target, source) = git_fixture();
+    let remote = root.path().join("remote.git");
+    git(&target, &["init", "--bare", remote.to_str().unwrap()]);
+    git(&target, &["remote", "add", "origin", remote.to_str().unwrap()]);
+    git(&target, &["push", "-u", "origin", "main"]);
+    git(&target, &["push", "origin", "feature"]);
+    git(&target, &["fetch", "-q", "origin"]);
+    let base = git(&target, &["rev-parse", "main"]);
+    git(
+        &target,
+        &["merge", "--no-ff", "origin/feature", "-m", "Merge pull request #1843"],
+    );
+    git(&target, &["push", "origin", "main"]);
+    let merged_tip = git(&target, &["rev-parse", "origin/feature"]);
+
+    // The checkout and its remote-tracking ref both predate the merge, as they do in
+    // the seconds after the forge reports the merge.
+    git(&target, &["reset", "--hard", "-q", &base]);
+    git(&target, &["update-ref", "refs/remotes/origin/main", &base]);
+
+    let db = database();
+    project(&db, "p", target.to_str().unwrap());
+    card(&db, "merged-release", Some("p"), "done");
+    db.execute(
+        "UPDATE kanban_cards SET completion_outcome='merged' WHERE id='merged-release'",
+        [],
+    )
+    .unwrap();
+    let repository = repository_identity(target.to_str().unwrap()).unwrap();
+    environment(
+        &db,
+        "merged-release",
+        "p",
+        source.to_str().unwrap(),
+        "feature",
+        Some(target.to_str().unwrap()),
+        Some(&repository),
+    );
+    db.execute(
+        "UPDATE card_environments SET source_revision=?1 WHERE card_id='merged-release'",
+        [&merged_tip],
+    )
+    .unwrap();
+    db.execute(
+        "INSERT INTO card_pull_requests(card_id,repository,number,title,url,state,draft,ci_status,review_state,has_conflicts,mergeable,head_revision,updated_at)
+         VALUES ('merged-release','o/r',1843,'t','u','merged',0,'success','pending',0,0,?1,1)",
+        [&merged_tip],
+    )
+    .unwrap();
+
+    let verdict = evaluate(&db, "merged-release", GateContext::health()).unwrap();
+    assert!(
+        !code_set(&verdict).contains(&"source_revision_not_merged"),
+        "a merged pull request is not a rewritten history: {:?}",
+        code_set(&verdict)
+    );
+    assert!(code_set(&verdict).contains(&"target_checkout_behind"), "{:?}", code_set(&verdict));
+    assert!(repair_ids(&verdict).contains(&"pull_target_checkout"));
+
+    // And the repair really clears it: it refreshes the remote ref before deciding.
+    pull_target_checkout(&db, "merged-release").unwrap();
+    let after = evaluate(&db, "merged-release", GateContext::health()).unwrap();
+    assert!(!code_set(&after).contains(&"target_checkout_behind"), "{:?}", code_set(&after));
+    assert_eq!(git(&target, &["rev-parse", "HEAD"]), {
+        let mut expected = String::new();
+        for line in git(&target, &["for-each-ref", "--format=%(refname:short) %(objectname)", "refs/remotes/origin/main"]).lines() {
+            expected = line.split_whitespace().nth(1).unwrap_or_default().to_string();
+        }
+        expected
+    });
+    drop(root);
+}
+
 #[test]
 fn every_blocker_code_is_stable_and_names_one_repair() {
     let mut seen = std::collections::HashSet::new();
