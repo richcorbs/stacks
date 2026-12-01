@@ -446,6 +446,7 @@ button.kanbanHierarchyBadge.parent:focus-visible { outline: 2px solid #78a9d1; o
 .cardWorkspaceTabs button:hover:not(:disabled), .cardDiffTab:hover .cardDiffTabLabel:not(:disabled) { color: #fff; }
 .cardWorkspaceTabs button.cardDiffRefresh { width: 20px; height: 20px; margin-bottom: 7px; padding: 0; border: 1px solid #344657; border-radius: 5px; background: var(--surface-raised); display: grid; place-items: center; color: #73879a; }
 .cardWorkspaceTabs button.cardDiffRefresh:hover, .cardDiffTab:hover button.cardDiffRefresh { border-color: #4a6278; color: #aabac8; }
+.cardWorkspaceTabs > button > .cardTabLabel { display: inline-flex; align-items: center; }
 .cardTabRunningDot { display: inline-block; width: 6px; height: 6px; margin-left: 6px; border-radius: 50%; background: #70bd8d; vertical-align: middle; }
 .diffRefreshIcon { position: relative; width: 11px; height: 11px; }
 .diffRefreshIcon::before { content: ''; position: absolute; inset: 1px; border: 1.5px solid currentColor; border-left-color: transparent; border-radius: 50%; }
