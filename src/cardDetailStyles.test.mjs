@@ -208,9 +208,13 @@ describe('shared card workspace tabs', () => {
     expect(controls.colorOf('.terminalServiceButton.active', 'color')).toBe('rgb(112, 189, 141)');
     expect(controls.colorOf('.terminalServiceButton.failed', 'color')).toBe('rgb(219, 150, 150)');
     expect(controls.style('.terminalServiceIcon', 'display')).toBe('block');
-    const dot = renderToStyle('<nav class="cardWorkspaceTabs"><button>Terminal<span class="cardTabRunningDot"></span></button></nav>');
+    const dot = renderToStyle('<nav class="cardWorkspaceTabs"><button><span class="cardTabLabel">Terminal<span class="cardTabRunningDot"></span></span></button></nav>');
+    expect(dot.style('.cardTabLabel', 'display')).toBe('inline-flex');
+    expect(dot.style('.cardTabLabel', 'alignItems')).toBe('center');
     expect(dot.style('.cardTabRunningDot', 'width')).toBe('6px');
     expect(dot.style('.cardTabRunningDot', 'height')).toBe('6px');
+    expect(dot.style('.cardTabRunningDot', 'marginLeft')).toBe('6px');
+    expect(dot.style('.cardTabRunningDot', 'borderRadius')).toBe('50%');
     expect(dot.colorOf('.cardTabRunningDot', 'backgroundColor')).toBe('rgb(112, 189, 141)');
   });
 });

@@ -110,8 +110,25 @@ describe('CardDetailTabs', () => {
 
     expect(markup).toContain('aria-label="Terminal, server or console running"');
     expect(markup).toContain('class="cardTabRunningDot"');
+    expect(markup).toContain('<span class="cardTabLabel">Terminal<span class="cardTabRunningDot"');
     expect(markup).not.toContain('>Server</button>');
     expect(markup).not.toContain('>Console</button>');
+  });
+
+  it('keeps the label wrapper on a non-running Terminal tab without a dot', () => {
+    const markup = renderToStaticMarkup(<CardDetailTabs
+      activeView="overview"
+      hierarchyFinalized={false}
+      projectAvailable
+      cardPath="/tmp/stacks-card-82"
+      terminalRunning={false}
+      onRequestView={() => undefined}
+      onRefreshDiff={() => undefined}
+    />);
+
+    expect(markup).toContain('<span class="cardTabLabel">Terminal</span>');
+    expect(markup).not.toContain('cardTabRunningDot');
+    expect(markup).not.toContain('aria-label="Terminal, server or console running"');
   });
 });
 

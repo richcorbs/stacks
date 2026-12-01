@@ -19,6 +19,8 @@ export function WorkTabs<T extends string>({ activeView, tabs, ariaLabel, onSele
       </span>
       : <button key={tab.view} className={activeView === tab.view ? 'active' : ''} type="button" disabled={tab.disabled} title={tab.disabledTitle}
         aria-label={tab.running ? 'Terminal, server or console running' : undefined}
-        onClick={() => onSelect(tab.view)}>{tab.running === undefined ? tab.label : <>{tab.label}{tab.running && <span className="cardTabRunningDot" title="Server or console running" aria-hidden="true" />}</>}</button>)}
+        onClick={() => onSelect(tab.view)}>{tab.running === undefined
+          ? tab.label
+          : <span className="cardTabLabel">{tab.label}{tab.running && <span className="cardTabRunningDot" title="Server or console running" aria-hidden="true" />}</span>}</button>)}
   </nav>;
 }
