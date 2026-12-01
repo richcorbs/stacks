@@ -1450,39 +1450,83 @@ pub(in crate::kanban) fn pull_target_checkout(
     connection: &Connection,
     card_id: &str,
 ) -> Result<(), String> {
-    let (target_path, target_branch, source) = connection
-        .query_row(
-            "SELECT COALESCE(e.target_checkout_path,p.path),COALESCE(e.target_branch,p.target_branch,'main'),e.worktree_path
-             FROM kanban_cards c JOIN projects p ON p.id=c.project_id
-             LEFT JOIN card_environments e ON e.card_id=c.id WHERE c.id=?1",
-            [card_id],
-            |row| {
-                Ok((
-                    row.get::<_, String>(0)?,
-                    row.get::<_, String>(1)?,
-                    row.get::<_, Option<String>>(2)?,
-                ))
-            },
-        )
-        .map_err(db_error)?;
+    fast_forward_target_checkout(connection, card_id, true).map(|_| ())
+}
+
+/// Bring the target checkout up to date as part of ending a card, without asking. The
+/// merge already happened on the forge; a local `main` that has not pulled is the app's
+/// bookkeeping, not the operator's decision, and making cleanup start from an
+/// up-to-date checkout removes the whole "pull target first" class.
+///
+/// Lenient by design: a dirty, detached or diverged checkout is left exactly as it is
+/// (and reported by the gate with its own instruction), because cleanup must never
+/// fail on a pull it merely wanted to do.
+pub(in crate::kanban) fn sync_target_checkout(
+    connection: &Connection,
+    card_id: &str,
+) -> Result<(), String> {
+    fast_forward_target_checkout(connection, card_id, false).map(|_| ())
+}
+
+/// `strict` is the repair button: it explains every refusal. Lenient is cleanup: it does
+/// what it can and says nothing.
+fn fast_forward_target_checkout(
+    connection: &Connection,
+    card_id: &str,
+    strict: bool,
+) -> Result<bool, String> {
+    let (target_path, target_branch, source) = match connection.query_row(
+        "SELECT COALESCE(e.target_checkout_path,p.path),COALESCE(e.target_branch,p.target_branch,'main'),e.worktree_path
+         FROM kanban_cards c JOIN projects p ON p.id=c.project_id
+         LEFT JOIN card_environments e ON e.card_id=c.id WHERE c.id=?1",
+        [card_id],
+        |row| {
+            Ok((
+                row.get::<_, String>(0)?,
+                row.get::<_, String>(1)?,
+                row.get::<_, Option<String>>(2)?,
+            ))
+        },
+    ) {
+        Ok(values) => values,
+        Err(error) if !strict => {
+            let _ = error;
+            return Ok(false);
+        }
+        Err(error) => return Err(db_error(error)),
+    };
     let dirty = git_output(&target_path, &["status", "--porcelain=v1", "--untracked-files=all"])
         .map(|value| !value.is_empty())
         .unwrap_or(true);
     if dirty {
+        if !strict {
+            return Ok(false);
+        }
         return Err(format!(
             "The target checkout at {target_path} has local changes; commit, stash or discard them, then pull {target_branch}."
         ));
     }
-    let current = git_output(&target_path, &["symbolic-ref", "--quiet", "--short", "HEAD"])
-        .map_err(|error| format!("The target checkout is detached or unreadable: {error}"))?;
+    let current = match git_output(&target_path, &["symbolic-ref", "--quiet", "--short", "HEAD"]) {
+        Ok(current) => current,
+        Err(error) if !strict => {
+            let _ = error;
+            return Ok(false);
+        }
+        Err(error) => {
+            return Err(format!("The target checkout is detached or unreadable: {error}"))
+        }
+    };
     if current != target_branch {
+        if !strict {
+            return Ok(false);
+        }
         return Err(format!(
             "The target checkout is on {current}, expected {target_branch}. Check out {target_branch} before pulling."
         ));
     }
     // Re-read the remote first: a merge that landed on the forge is invisible to a
-    // stale remote-tracking ref, and a self-heal must not depend on the user having
-    // fetched. The fetch is best effort; the local ref may already be enough.
+    // stale remote-tracking ref, and neither a self-heal nor a cleanup may depend on the
+    // user having fetched. Best effort; the local ref may already be enough.
     let _ = git_output(
         &target_path,
         &["fetch", "--quiet", "--no-tags", "origin", &target_branch],
@@ -1491,24 +1535,30 @@ pub(in crate::kanban) fn pull_target_checkout(
     let ancestor = git_status_success(
         &target_path,
         &["merge-base", "--is-ancestor", &remote, "HEAD"],
-    )?;
+    )
+    .unwrap_or(false);
     if ancestor {
-        return Ok(());
+        return Ok(false);
     }
     let fast_forward = git_status_success(
         &target_path,
         &["merge-base", "--is-ancestor", "HEAD", &remote],
-    )?;
+    )
+    .unwrap_or(false);
     if !fast_forward {
+        if !strict {
+            return Ok(false);
+        }
         return Err(format!(
             "The target checkout and {remote} have diverged; reconcile them by hand before cleanup."
         ));
     }
-    git_output(
-        &target_path,
-        &["merge", "--ff-only", &remote],
-    )
-    .map_err(|error| format!("Could not fast-forward the target checkout: {error}"))?;
+    if let Err(error) = git_output(&target_path, &["merge", "--ff-only", &remote]) {
+        if !strict {
+            return Ok(false);
+        }
+        return Err(format!("Could not fast-forward the target checkout: {error}"));
+    }
     let summary = match source.as_deref() {
         Some(source) => format!(
             "Pulled {remote} into the target checkout while cleaning up {source}"
@@ -1521,8 +1571,8 @@ pub(in crate::kanban) fn pull_target_checkout(
              VALUES (?1,?2,'user','pull_target_checkout','success',?3)",
             params![card_id, unix_timestamp(), summary],
         )
-        .map(|_| ())
-        .map_err(db_error)
+        .map_err(db_error)?;
+    Ok(true)
 }
 
 #[cfg(test)]

@@ -417,6 +417,16 @@ pub(in crate::kanban) fn retire(
     // Clearing stale local state is safe and idempotent, so do it here instead of
     // refusing and sending the operator to another surface to press a repair button
     // and try again. Destructive and network repairs are deliberately excluded.
+    // Cleanup always starts from an up-to-date target checkout. The merge happened on the
+    // forge; pulling it is bookkeeping, not a decision, and doing it unconditionally is
+    // what keeps "pull the target first" out of the operator's day. Best effort: a dirty
+    // or diverged checkout is left alone and reported by the gate on its own terms.
+    if mode == RetirementMode::RemoveResources {
+        let _ = with_read_connection(|connection| {
+            super::gate::sync_target_checkout(connection, &card_id)
+        });
+    }
+
     let live_pi_generations = context
         .pi
         .and_then(|registry| crate::pi_rpc::card_pi_live_generations(registry, &card_id).ok());
@@ -531,6 +541,7 @@ pub(in crate::kanban) fn self_heal_before_ending(
     card_id: &str,
     pi: &Mutex<crate::pi_rpc::PiRpcRegistry>,
 ) -> Result<(), String> {
+    let _ = with_read_connection(|connection| super::gate::sync_target_checkout(connection, card_id));
     let live = crate::pi_rpc::card_pi_live_generations(pi, card_id).ok();
     apply_self_healing_repairs(card_id, live.as_deref())
 }

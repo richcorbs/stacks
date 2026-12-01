@@ -102,6 +102,84 @@ fn git_fixture() -> (tempfile::TempDir, PathBuf, PathBuf) {
     (root, target, source)
 }
 
+/// Cleanup should not depend on the operator remembering to pull: every resource removal
+/// syncs the target checkout first, even when nothing is blocked yet.
+#[test]
+fn cleaning_up_always_pulls_the_target_checkout_first() {
+    let (root, target, source) = git_fixture();
+    let remote = root.path().join("remote.git");
+    git(&target, &["init", "--bare", remote.to_str().unwrap()]);
+    git(&target, &["remote", "add", "origin", remote.to_str().unwrap()]);
+    git(&target, &["push", "-u", "origin", "main"]);
+    git(&target, &["push", "origin", "feature"]);
+    git(&target, &["fetch", "-q", "origin"]);
+    let base = git(&target, &["rev-parse", "main"]);
+    git(
+        &target,
+        &["merge", "--no-ff", "origin/feature", "-m", "Merge pull request #1843"],
+    );
+    git(&target, &["push", "origin", "main"]);
+    let merged = git(&target, &["rev-parse", "main"]);
+    git(&target, &["reset", "--hard", "-q", &base]);
+
+    let db = database();
+    project(&db, "p", target.to_str().unwrap());
+    card(&db, "sync-me", Some("p"), "done");
+    db.execute("UPDATE kanban_cards SET completion_outcome='merged' WHERE id='sync-me'", [])
+        .unwrap();
+    let repository = repository_identity(target.to_str().unwrap()).unwrap();
+    environment(&db, "sync-me", "p", source.to_str().unwrap(), "feature", Some(target.to_str().unwrap()), Some(&repository));
+    let source_tip = git(&source, &["rev-parse", "HEAD"]);
+    db.execute(
+        "UPDATE card_environments SET source_revision=?1 WHERE card_id='sync-me'",
+        [&source_tip],
+    )
+    .unwrap();
+
+    // The only complaint is the stale checkout, and nothing asks the operator about it.
+    let before = evaluate(&db, "sync-me", GateContext::health()).unwrap();
+    assert_eq!(code_set(&before), vec!["target_checkout_behind"]);
+
+    sync_target_checkout(&db, "sync-me").unwrap();
+    assert_eq!(git(&target, &["rev-parse", "HEAD"]), merged);
+    let after = evaluate(&db, "sync-me", GateContext::health()).unwrap();
+    assert!(code_set(&after).is_empty(), "{:?}", code_set(&after));
+
+    let events: i64 = db
+        .query_row("SELECT COUNT(*) FROM card_events WHERE card_id='sync-me' AND event_type='pull_target_checkout'", [], |r| r.get(0))
+        .unwrap();
+    assert_eq!(events, 1, "the pull is recorded");
+    drop(root);
+}
+
+/// The automatic pull never breaks a card that the operator has to sort out anyway.
+#[test]
+fn the_automatic_pull_gives_up_quietly_on_a_dirty_checkout() {
+    let (root, target, source) = git_fixture();
+    let remote = root.path().join("remote.git");
+    git(&target, &["init", "--bare", remote.to_str().unwrap()]);
+    git(&target, &["remote", "add", "origin", remote.to_str().unwrap()]);
+    git(&target, &["push", "-u", "origin", "main"]);
+    git(&target, &["push", "origin", "feature"]);
+    git(&target, &["fetch", "-q", "origin"]);
+    let base = git(&target, &["rev-parse", "main"]);
+    git(&target, &["merge", "--no-ff", "origin/feature", "-m", "Merge pull request #1843"]);
+    git(&target, &["push", "origin", "main"]);
+    git(&target, &["reset", "--hard", "-q", &base]);
+    fs::write(target.join("base"), "local edit").unwrap();
+
+    let db = database();
+    project(&db, "p", target.to_str().unwrap());
+    card(&db, "sync-dirty", Some("p"), "done");
+    let repository = repository_identity(target.to_str().unwrap()).unwrap();
+    environment(&db, "sync-dirty", "p", source.to_str().unwrap(), "feature", Some(target.to_str().unwrap()), Some(&repository));
+
+    assert!(sync_target_checkout(&db, "sync-dirty").is_ok(), "the automatic pull never fails a cleanup");
+    assert_eq!(git(&target, &["rev-parse", "HEAD"]), base, "the checkout is left alone");
+    assert!(pull_target_checkout(&db, "sync-dirty").is_err(), "the explicit repair still explains itself");
+    drop(root);
+}
+
 /// Card 2600: the pull request merged minutes before cleanup, so the local
 /// remote-tracking ref had not seen the merge yet. Reporting that as "the merged
 /// revision is no longer reachable" sent the operator to inspect history for something
