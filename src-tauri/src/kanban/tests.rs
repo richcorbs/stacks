@@ -2752,6 +2752,14 @@ fn approval_reports_modified_staged_untracked_and_deleted_files() {
         assert!(detail.contains("worktree is not clean"), "{detail}");
         assert!(detail.contains(expected_counts), "{detail}");
         assert!(detail.contains("files remain"), "{detail}");
+        // The message names what is left, so nobody has to go hunting in a terminal.
+        let (dirty_file, instruction) = match dirty {
+            Dirty::Modified | Dirty::Staged => ("feature.txt", "Commit or discard"),
+            Dirty::Untracked => ("new.txt", "Commit or discard"),
+            Dirty::Deleted => ("feature.txt", "Commit or discard"),
+        };
+        assert!(detail.contains(dirty_file), "{detail}");
+        assert!(detail.contains(instruction), "{detail}");
         assert_eq!(
             get_card(&connection, "local:approve")
                 .unwrap()

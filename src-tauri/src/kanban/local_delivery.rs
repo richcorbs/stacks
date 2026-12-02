@@ -121,8 +121,11 @@ pub(in crate::kanban) fn approve_and_commit(
     )?;
     let (created, changed, deleted) = git_status_counts(&status_output);
     if created + changed + deleted > 0 {
+        // Name what is left. A bare count sends the operator to a terminal to find out
+        // which file a stray migration or test run left behind.
         return Err(format!(
-            "Approval failed: worktree is not clean ({created} new, {changed} modified, {deleted} deleted files remain)"
+            "Approval failed: worktree is not clean ({created} new, {changed} modified, {deleted} deleted files remain: {}). Commit or discard them, then approve.",
+            git_status_paths(&status_output, 5)
         ));
     }
     let source_tip = git_output(canonical_path, &["rev-parse", "HEAD"])?;
@@ -191,6 +194,29 @@ pub(in crate::kanban) fn git_status_counts(text: &str) -> (u32, u32, u32) {
         }
     }
     (created, changed, deleted)
+}
+
+/// The paths a dirty worktree reports, for a message a human can act on. Renames show
+/// as "old -> new"; long lists are truncated.
+pub(in crate::kanban) fn git_status_paths(text: &str, limit: usize) -> String {
+    let paths: Vec<&str> = text
+        .lines()
+        .filter(|line| line.len() > 2)
+        .map(|line| line[2..].trim())
+        .collect();
+    if paths.is_empty() {
+        return "no paths reported".to_string();
+    }
+    let shown = paths
+        .iter()
+        .take(limit)
+        .copied()
+        .collect::<Vec<_>>()
+        .join(", ");
+    match paths.len().saturating_sub(limit) {
+        0 => shown,
+        more => format!("{shown} and {more} more"),
+    }
 }
 
 pub(in crate::kanban) async fn kanban_merge_card_operation(
