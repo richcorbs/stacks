@@ -174,12 +174,24 @@ mod ending_tests {
             )
         });
 
-        assert!(attempt.is_err(), "an agent_working card cannot be deleted");
+        let error = attempt.unwrap_err();
+        assert!(error.contains("not available"), "{error}");
+        // The journal is where the class lives: a UI or agent can branch on the code
+        // without parsing English.
+        let recorded = board.text(
+            "SELECT COALESCE(error_code,'') FROM operations WHERE card_id='local:refused'",
+            [],
+        );
+        assert!(
+            recorded.as_deref().is_some_and(|code| code.starts_with("retirement_blocked")),
+            "the refusal is classified in the journal: {recorded:?}"
+        );
         assert_eq!(
             board.count("SELECT COUNT(*) FROM kanban_cards WHERE id='local:refused'", []),
             1,
             "the refusal did not remove the card"
         );
+
     }
 }
 

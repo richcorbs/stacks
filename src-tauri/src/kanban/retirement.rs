@@ -462,9 +462,19 @@ pub(in crate::kanban) fn retire(
             }
         ) && checklist.override_available;
         if !override_ok {
-            return Err(checklist
-                .first_reason()
-                .unwrap_or_else(|| "Card retirement is blocked".to_string()));
+            // Nothing was journalled yet, but the gate's own code is the useful evidence:
+            // "blocked by unregistered_source_worktree" is actionable, "failed" is not.
+            let specific = checklist
+                .blockers
+                .first()
+                .map(|blocker| blocker.code.to_string())
+                .unwrap_or_default();
+            return Err(format!(
+                "retirement_blocked:{specific}\n{}",
+                checklist
+                    .first_reason()
+                    .unwrap_or_else(|| "Card retirement is blocked".to_string())
+            ));
         }
     }
 
@@ -489,15 +499,13 @@ pub(in crate::kanban) fn retire(
             });
         }
         Err(error) => {
-            let _ = with_board_mutation(|connection| {
-                operations::record_failure(
-                    connection,
-                    &operation_id,
-                    "execute",
-                    "retirement_failed",
-                    error,
-                )
-            });
+            let (code, detail) = failure_code(error);
+            crate::degrade::best_effort(
+                "record the retirement failure in the journal",
+                with_board_mutation(|connection| {
+                    operations::record_failure(connection, &operation_id, "execute", code, detail)
+                }),
+            );
         }
     }
     result
@@ -559,6 +567,36 @@ pub(in crate::kanban) fn self_heal_before_ending(
     }
     let live = crate::pi_rpc::card_pi_live_generations(pi, card_id).ok();
     apply_self_healing_repairs(card_id, live.as_deref())
+}
+
+/// Split a retirement error into a machine-readable code and the message the operator sees.
+/// The code is what a UI or an agent can branch on; the message stays the explanation.
+fn failure_code(error: &str) -> (&'static str, &str) {
+    if let Some((code, message)) = error.split_once('\n') {
+        if let Some(specific) = code.strip_prefix("retirement_blocked") {
+            let specific = specific.trim_start_matches(':');
+            return (
+                if specific.is_empty() {
+                    "retirement_blocked"
+                } else {
+                    // Leaked once per distinct blocker code; a handful in practice.
+                    Box::leak(format!("retirement_blocked:{specific}").into_boxed_str())
+                },
+                message,
+            );
+        }
+    }
+    // A workflow action the card's own state does not allow is a blocker, not a bug.
+    if error.contains("is not available while card is") || error.contains("has no workflow") {
+        return ("retirement_blocked:workflow", error);
+    }
+    if error.starts_with("conflict:") || error.contains("reload before") || error.contains("changed after") {
+        return ("retirement_conflict", error);
+    }
+    if error.contains("did not finish within") || error.contains("could not be started") {
+        return ("retirement_transient", error);
+    }
+    ("retirement_failed", error)
 }
 
 fn apply_self_healing_repairs(
