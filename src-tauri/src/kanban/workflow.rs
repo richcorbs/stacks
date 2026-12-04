@@ -50,9 +50,11 @@ string_enum!(CardStatus {
 string_enum!(CompletionOutcome { Merged => "merged", Closed => "closed" });
 string_enum!(WorkflowActor { User => "user", Agent => "agent", System => "system" });
 string_enum!(WorkflowEventOutcome { Success => "success", Failure => "failure" });
-/// Every workflow action, in contract order. The frontend mirror and the shortcut table
-/// both read this, so a new action cannot exist in one place only.
-pub const WORKFLOW_ACTIONS: [WorkflowAction; 25] = {
+/// Every workflow action, in contract order, used to render the frontend mirror. A new
+/// action must be added here too; `the_frontend_contract_is_generated_from_this_module`
+/// fails until the frontend file is regenerated.
+#[cfg(test)]
+pub(crate) const WORKFLOW_ACTIONS: [WorkflowAction; 25] = {
     use WorkflowAction::*;
     [
         OpenRefinement,
@@ -690,6 +692,7 @@ pub fn status_index(status: CardStatus) -> usize {
 /// The frontend contract mirror, rendered from the tables above. Kept byte-stable so a
 /// test can compare it with the checked-in file: drift fails `cargo test`, not just the
 /// npm checker, and the file is rewritten with `STACKS_WRITE_CONTRACT=1`.
+#[cfg(test)]
 pub(crate) fn render_frontend_contract() -> String {
     let mut text = String::from(concat!(
         "// Generated from src-tauri/src/kanban/workflow.rs by `cargo test the_frontend_contract`.\n",
