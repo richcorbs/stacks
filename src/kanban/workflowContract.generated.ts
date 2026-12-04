@@ -1,4 +1,5 @@
-// Generated contract mirror of src-tauri/src/kanban/workflow.rs. Validated by scripts/check-kanban-contract.mjs.
+// Generated from src-tauri/src/kanban/workflow.rs by `cargo test the_frontend_contract`.
+// Do not edit: change the Rust tables and run STACKS_WRITE_CONTRACT=1 cargo test.
 export const KANBAN_STATUS_METADATA = [
   { status: 'needs_refinement', label: 'Needs refinement' },
   { status: 'refining', label: 'Refining' },
@@ -11,8 +12,29 @@ export const KANBAN_STATUS_METADATA = [
 ] as const;
 
 export const KANBAN_WORKFLOW_ACTIONS = [
-  'open_refinement', 'finish_refinement', 'stop_refinement', 'start_work', 'return_to_refinement',
-  'request_changes', 'ship', 'merge_local', 'push', 'deploy', 'retry_push', 'retry_deploy',
-  'confirm_deployed', 'run_deployment_again', 'cancel_deployment', 'create_pr', 'create_pr_with_fe', 'open_pr', 'merge_pr',
-  'merge_target', 'cleanup', 'cleanup_creation', 'retry_runtime_cleanup', 'close', 'delete',
+  'open_refinement',
+  'finish_refinement',
+  'stop_refinement',
+  'start_work',
+  'return_to_refinement',
+  'request_changes',
+  'ship',
+  'merge_local',
+  'push',
+  'deploy',
+  'retry_push',
+  'retry_deploy',
+  'confirm_deployed',
+  'run_deployment_again',
+  'cancel_deployment',
+  'create_pr',
+  'create_pr_with_fe',
+  'open_pr',
+  'merge_pr',
+  'merge_target',
+  'cleanup',
+  'cleanup_creation',
+  'retry_runtime_cleanup',
+  'close',
+  'delete',
 ] as const;

@@ -50,6 +50,39 @@ string_enum!(CardStatus {
 string_enum!(CompletionOutcome { Merged => "merged", Closed => "closed" });
 string_enum!(WorkflowActor { User => "user", Agent => "agent", System => "system" });
 string_enum!(WorkflowEventOutcome { Success => "success", Failure => "failure" });
+/// Every workflow action, in contract order. The frontend mirror and the shortcut table
+/// both read this, so a new action cannot exist in one place only.
+pub const WORKFLOW_ACTIONS: [WorkflowAction; 25] = {
+    use WorkflowAction::*;
+    [
+        OpenRefinement,
+        FinishRefinement,
+        StopRefinement,
+        StartWork,
+        ReturnToRefinement,
+        RequestChanges,
+        Ship,
+        MergeLocal,
+        Push,
+        Deploy,
+        RetryPush,
+        RetryDeploy,
+        ConfirmDeployed,
+        RunDeploymentAgain,
+        CancelDeployment,
+        CreatePr,
+        CreatePrWithFe,
+        OpenPr,
+        MergePr,
+        MergeTarget,
+        Cleanup,
+        CleanupCreation,
+        RetryRuntimeCleanup,
+        Close,
+        Delete,
+    ]
+};
+
 string_enum!(WorkflowAction {
     OpenRefinement => "open_refinement",
     FinishRefinement => "finish_refinement",
@@ -654,6 +687,30 @@ pub fn status_index(status: CardStatus) -> usize {
         .expect("all statuses have metadata")
 }
 
+/// The frontend contract mirror, rendered from the tables above. Kept byte-stable so a
+/// test can compare it with the checked-in file: drift fails `cargo test`, not just the
+/// npm checker, and the file is rewritten with `STACKS_WRITE_CONTRACT=1`.
+pub(crate) fn render_frontend_contract() -> String {
+    let mut text = String::from(concat!(
+        "// Generated from src-tauri/src/kanban/workflow.rs by `cargo test the_frontend_contract`.\n",
+        "// Do not edit: change the Rust tables and run STACKS_WRITE_CONTRACT=1 cargo test.\n",
+        "export const KANBAN_STATUS_METADATA = [\n",
+    ));
+    for metadata in STATUS_METADATA {
+        text.push_str(&format!(
+            "  {{ status: '{}', label: '{}' }},\n",
+            metadata.status.as_str(),
+            metadata.label
+        ));
+    }
+    text.push_str("] as const;\n\nexport const KANBAN_WORKFLOW_ACTIONS = [\n");
+    for action in WORKFLOW_ACTIONS {
+        text.push_str(&format!("  '{}',\n", action.as_str()));
+    }
+    text.push_str("] as const;\n");
+    text
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -740,6 +797,48 @@ mod tests {
                 if transition_target(metadata.status, advertised.action).is_some() {
                     assert!(transition(&context, WorkflowActor::User, advertised.action).is_ok());
                 }
+            }
+        }
+    }
+
+    /// The frontend mirror is generated, not remembered. A changed status, label or action
+    /// fails here until the file is rewritten — the compiler-adjacent guard that used to be
+    /// an npm script nobody ran while editing Rust.
+    #[test]
+    fn the_frontend_contract_is_generated_from_this_module() {
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("..")
+            .join("src/kanban/workflowContract.generated.ts");
+        let expected = render_frontend_contract();
+        if std::env::var_os("STACKS_WRITE_CONTRACT").is_some() {
+            std::fs::write(&path, &expected).unwrap();
+            return;
+        }
+        let actual = std::fs::read_to_string(&path).unwrap_or_default();
+        assert_eq!(
+            actual, expected,
+            "the Kanban frontend contract is stale; run `STACKS_WRITE_CONTRACT=1 cargo test the_frontend_contract` in src-tauri"
+        );
+    }
+
+    #[test]
+    fn every_workflow_action_appears_in_the_contract_once() {
+        let mut seen = std::collections::HashSet::new();
+        for action in WORKFLOW_ACTIONS {
+            assert!(seen.insert(action.as_str()), "duplicate action {action}");
+        }
+        // Nothing may be advertised by capabilities without existing in the contract.
+        for metadata in STATUS_METADATA {
+            for capability in capabilities(&context(metadata.status))
+                .into_iter()
+                .filter(|item| item.available)
+            {
+                assert!(
+                    WORKFLOW_ACTIONS.contains(&capability.action),
+                    "{} is offered by {} but missing from WORKFLOW_ACTIONS",
+                    capability.action,
+                    metadata.status
+                );
             }
         }
     }
