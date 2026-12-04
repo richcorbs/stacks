@@ -406,6 +406,11 @@ pub(in crate::kanban) enum OperationPayload {
     Retirement(RetirementPayload),
 }
 
+/// Bumped when a payload's shape changes for existing readers. Rows written by an older
+/// build carry an older (or absent) marker and still decode; rows from a newer build are
+/// refused with an instruction rather than misread.
+pub(in crate::kanban) const PAYLOAD_SCHEMA: u32 = 1;
+
 impl OperationPayload {
     pub(in crate::kanban) fn kind(&self) -> OperationKind {
         match self {
@@ -425,7 +430,51 @@ impl OperationPayload {
     }
 
     pub(in crate::kanban) fn to_json(&self) -> Result<String, String> {
-        serde_json::to_string(self).map_err(|error| error.to_string())
+        let mut value = serde_json::to_value(self).map_err(|error| error.to_string())?;
+        if let serde_json::Value::Object(map) = &mut value {
+            // The journal outlives the build that wrote it, including in-flight rows.
+            // Stamping the schema lets a later build refuse a payload it cannot safely
+            // resume instead of decoding it into a wrong shape.
+            map.insert("__schema".to_string(), serde_json::json!(PAYLOAD_SCHEMA));
+        }
+        serde_json::to_string(&value).map_err(|error| error.to_string())
+    }
+
+    /// Decode a journal payload, rejecting one written by a newer payload schema.
+    pub(in crate::kanban) fn from_json(kind: OperationKind, text: &str) -> Result<Self, String> {
+        let value: serde_json::Value =
+            serde_json::from_str(text).map_err(|error| error.to_string())?;
+        if let Some(schema) = value.get("__schema").and_then(serde_json::Value::as_u64) {
+            if schema > u64::from(PAYLOAD_SCHEMA) {
+                return Err(format!(
+                    "payload schema {schema} is newer than this build understands ({PAYLOAD_SCHEMA}); update Stacks before resuming"
+                ));
+            }
+        }
+        match kind {
+            OperationKind::Cleanup => serde_json::from_value::<CleanupPayload>(value)
+                .map(OperationPayload::Cleanup),
+            OperationKind::Creation => serde_json::from_value::<CreationPayload>(value)
+                .map(OperationPayload::Creation),
+            OperationKind::TargetMerge => serde_json::from_value::<TargetMergePayload>(value)
+                .map(OperationPayload::TargetMerge),
+            OperationKind::ScriptedDelivery => {
+                serde_json::from_value::<ScriptedDeliveryPayload>(value)
+                    .map(OperationPayload::ScriptedDelivery)
+            }
+            OperationKind::ProviderSync => serde_json::from_value::<ProviderSyncPayload>(value)
+                .map(OperationPayload::ProviderSync),
+            OperationKind::Purge => {
+                serde_json::from_value::<PurgePayload>(value).map(OperationPayload::Purge)
+            }
+            OperationKind::PiLifecycle => serde_json::from_value::<PiLifecyclePayload>(value)
+                .map(OperationPayload::PiLifecycle),
+            OperationKind::RetirePreserve
+            | OperationKind::RetireRemove
+            | OperationKind::RetireDelete => serde_json::from_value::<RetirementPayload>(value)
+                .map(OperationPayload::Retirement),
+        }
+        .map_err(|error| error.to_string())
     }
 
     /// Explicit, typed validation. Anything a feature would need to resume must be
@@ -709,40 +758,12 @@ fn decode_operation(row: RawOperation) -> Result<Operation, String> {
         .map_err(|error| format!("Operation {id} is not readable: {error}"))?;
     kind.validate_phase(&phase)
         .map_err(|error| format!("Operation {id} is not readable: {error}"))?;
-    let payload: OperationPayload =
-        match kind {
-            OperationKind::Cleanup => {
-                serde_json::from_str::<CleanupPayload>(&payload).map(OperationPayload::Cleanup)
-            }
-            OperationKind::Creation => {
-                serde_json::from_str::<CreationPayload>(&payload).map(OperationPayload::Creation)
-            }
-            OperationKind::TargetMerge => serde_json::from_str::<TargetMergePayload>(&payload)
-                .map(OperationPayload::TargetMerge),
-            OperationKind::ScriptedDelivery => {
-                serde_json::from_str::<ScriptedDeliveryPayload>(&payload)
-                    .map(OperationPayload::ScriptedDelivery)
-            }
-            OperationKind::ProviderSync => serde_json::from_str::<ProviderSyncPayload>(&payload)
-                .map(OperationPayload::ProviderSync),
-            OperationKind::Purge => {
-                serde_json::from_str::<PurgePayload>(&payload).map(OperationPayload::Purge)
-            }
-            OperationKind::PiLifecycle => serde_json::from_str::<PiLifecyclePayload>(&payload)
-                .map(OperationPayload::PiLifecycle),
-            OperationKind::RetirePreserve
-            | OperationKind::RetireRemove
-            | OperationKind::RetireDelete => {
-                serde_json::from_str::<RetirementPayload>(&payload)
-                    .map(OperationPayload::Retirement)
-            }
-        }
-        .map_err(|error| {
-            format!(
-                "Operation {id} has a {} payload which cannot be decoded: {error}",
-                kind.as_str()
-            )
-        })?;
+    let payload: OperationPayload = OperationPayload::from_json(kind, &payload).map_err(|error| {
+        format!(
+            "Operation {id} has a {} payload which cannot be decoded: {error}",
+            kind.as_str()
+        )
+    })?;
     if payload.kind() != kind {
         return Err(format!(
             "Operation {id} declares kind {} but carries a {} payload; refusing to resume",

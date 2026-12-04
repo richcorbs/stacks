@@ -170,17 +170,44 @@ fn pi_payload() -> PiLifecyclePayload {
 }
 
 fn encode(payload: &OperationPayload) -> String {
-    match payload {
-        OperationPayload::Cleanup(value) => serde_json::to_string(value),
-        OperationPayload::Creation(value) => serde_json::to_string(value),
-        OperationPayload::TargetMerge(value) => serde_json::to_string(value),
-        OperationPayload::ScriptedDelivery(value) => serde_json::to_string(value),
-        OperationPayload::ProviderSync(value) => serde_json::to_string(value),
-        OperationPayload::Purge(value) => serde_json::to_string(value),
-        OperationPayload::PiLifecycle(value) => serde_json::to_string(value),
-        OperationPayload::Retirement(value) => serde_json::to_string(value),
-    }
-    .unwrap()
+    payload.to_json().unwrap()
+}
+
+/// The journal outlives the build that wrote it. A payload from a newer build must be
+/// refused with an instruction, and a payload from before the marker still decodes.
+#[test]
+fn payload_schema_is_stamped_and_newer_payloads_are_refused() {
+    let payload = OperationPayload::PiLifecycle(pi_payload());
+    let encoded = payload.to_json().unwrap();
+    let value: serde_json::Value = serde_json::from_str(&encoded).unwrap();
+    assert_eq!(
+        value.get("__schema").and_then(serde_json::Value::as_u64),
+        Some(u64::from(PAYLOAD_SCHEMA)),
+        "every payload carries its schema: {encoded}"
+    );
+    assert!(
+        matches!(
+            OperationPayload::from_json(OperationKind::PiLifecycle, &encoded).unwrap(),
+            OperationPayload::PiLifecycle(_)
+        ),
+        "a current payload round-trips"
+    );
+
+    // Written by a build from before the marker existed.
+    let mut legacy = value.clone();
+    let map = legacy.as_object_mut().unwrap();
+    map.remove("__schema");
+    assert!(OperationPayload::from_json(OperationKind::PiLifecycle, &legacy.to_string()).is_ok());
+
+    // Written by a newer build: refuse, do not guess.
+    let mut future = value;
+    future
+        .as_object_mut()
+        .unwrap()
+        .insert("__schema".into(), serde_json::json!(PAYLOAD_SCHEMA + 1));
+    let error = OperationPayload::from_json(OperationKind::PiLifecycle, &future.to_string())
+        .unwrap_err();
+    assert!(error.contains("newer than this build"), "{error}");
 }
 
 fn insert_operation(
