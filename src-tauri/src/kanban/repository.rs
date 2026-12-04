@@ -1464,8 +1464,9 @@ pub(in crate::kanban) fn enrich_relationships_batched(
         }
     }
     for card in cards.iter_mut() {
-        // Linked children are evidence even if a legacy/partial import lost the flag.
-        card.hierarchy_finalized |= card.provider == "superthread" && !card.children.is_empty();
+        // Same rule as hydrate_card: linked children, plus the marker (or provider links).
+        card.hierarchy_finalized =
+            !card.children.is_empty() && (card.hierarchy_finalized || card.provider == "superthread");
     }
     let stored = cards
         .iter()
@@ -1754,7 +1755,14 @@ pub(in crate::kanban) fn enrich_relationships(
             .collect::<Result<Vec<_>, _>>()
             .map_err(db_error)?;
         card.child_count = card.child_count.max(card.children.len() as u64);
-        card.hierarchy_finalized |= card.provider == "superthread" && has_linked_children(connection, &card.id)?;
+        // An aggregate needs linked children, always. The marker alone is not enough: it
+        // is left behind after children are removed, and a leaf that believed it was an
+        // aggregate had no workflow actions at all (cards 2595, 2611). Children alone are
+        // not enough for a local card either: they exist mid-finalization, before the
+        // marker is set, and the finalize transition must still run. A provider card's
+        // children are verified links, so they stand on their own.
+        card.hierarchy_finalized = has_linked_children(connection, &card.id)?
+            && (card.hierarchy_finalized || card.provider == "superthread");
         card.status = effective_card_status(
             connection,
             &card.id,

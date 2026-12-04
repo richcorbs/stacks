@@ -255,6 +255,8 @@ pub struct KanbanCard {
     pub(in crate::kanban) parent: Option<CardRelationshipSummary>,
     pub(in crate::kanban) child_count: u64,
     pub(in crate::kanban) children: Vec<CardRelationshipSummary>,
+    /// Whether a local breakdown was approved (the marker), never "is an aggregate".
+    /// Aggregate-ness is derived from linked children; see `hydrate_card`.
     pub(in crate::kanban) hierarchy_finalized: bool,
     pub(in crate::kanban) environment: Option<CardEnvironment>,
     pub(in crate::kanban) creation_operation: Option<EnvironmentCreationOperation>,

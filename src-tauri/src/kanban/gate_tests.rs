@@ -307,7 +307,10 @@ fn every_blocker_code_is_stable_and_names_one_repair() {
 
 #[test]
 fn historical_stuck_states_report_the_same_code_plus_a_working_repair() {
-    // 1. hierarchy_finalized=1 with no children: stale projection, one-click repair.
+    // 1. A stored hierarchy_finalized=1 with no children used to be a stuck state that
+    //    needed a one-click repair. The card now derives the flag from its linked
+    //    children, so the stale value cannot reach a decision at all: this is a leaf,
+    //    not an aggregate with a broken flag.
     let db = database();
     project(&db, "p", "/tmp/gate-stale-parent");
     card(&db, "stale-parent", Some("p"), "ready");
@@ -317,13 +320,13 @@ fn historical_stuck_states_report_the_same_code_plus_a_working_repair() {
     )
     .unwrap();
     let verdict = evaluate(&db, "stale-parent", GateContext::health()).unwrap();
-    assert!(code_set(&verdict).contains(&"finalized_parent_without_children"));
-    assert!(repair_ids(&verdict).contains(&"repair_parent_metadata"));
-    assert_eq!(
-        verdict.blockers[0].repair.kind,
-        RepairKind::Automatic,
-        "the stale flag must be repairable in one click"
+    assert!(
+        !code_set(&verdict).contains(&"finalized_parent_without_children"),
+        "a stale flag is not a state anymore: {:?}",
+        code_set(&verdict)
     );
+    let loaded = super::repository::get_card(&db, "stale-parent").unwrap().unwrap();
+    assert!(!loaded.hierarchy_finalized, "the flag is derived, not read");
 
     // 2. Done card whose environment worktree is gone: orphaned-environment repair.
     let db = database();

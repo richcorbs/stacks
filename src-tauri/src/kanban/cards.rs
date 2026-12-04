@@ -217,6 +217,9 @@ pub(crate) fn finish_local_refinement(
         .optional()
         .map_err(db_error)?
         .ok_or_else(|| "Local Kanban card was not found".to_string())?;
+    // `finalized` is the breakdown marker: linked children can already exist during the
+    // first finalize, so the child count is not the same question. A stale marker is
+    // cleared by the parent-metadata repair, not silently re-decided here.
     if finalized || parent_id.is_some() && children.is_some_and(|items| !items.is_empty()) {
         return Err("A child or finalized aggregate cannot be finalized as a parent".to_string());
     }

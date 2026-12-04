@@ -194,7 +194,11 @@ pub(in crate::kanban) fn prepare_creation_operation(
             [id], |row| Ok((row.get(0)?,row.get(1)?,row.get(2)?,row.get(3)?,row.get::<_,i64>(4)? != 0,row.get(5)?,row.get(6)?,row.get(7)?))
         ).optional().map_err(db_error)?.ok_or_else(|| "Kanban card was not found".to_string())?;
         verify_card_binding(&tx, id)?;
-        if finalized || repository::has_linked_children(&tx, id)? {
+        // Only the linked children decide this. The stored flag mirrors the provider and
+        // has been left behind after its children were removed; trusting it bricked a
+        // card whose hierarchy was already a leaf (card 2595).
+        let _ = finalized;
+        if repository::has_linked_children(&tx, id)? {
             return Err("conflict: Linked children make this card an aggregate; reload the hierarchy before starting leaf work".to_string());
         }
         if status != "ready" {
@@ -958,11 +962,11 @@ pub(in crate::kanban) fn kanban_environment_start_preflight_operation(
     expected_workflow_revision: i64,
 ) -> Result<EnvironmentStartPreflight, String> {
     with_read_connection(|connection| {
-        let (status, revision, project_id, provider, finalized): (CardStatus, i64, String, String, bool) = connection
+        let (status, revision, project_id, provider): (CardStatus, i64, String, String) = connection
             .query_row(
-                "SELECT status, workflow_revision, project_id, external_provider, hierarchy_finalized FROM kanban_cards WHERE id = ?1",
+                "SELECT status, workflow_revision, project_id, external_provider FROM kanban_cards WHERE id = ?1",
                 [&id],
-                |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?, row.get::<_, i64>(4)? != 0)),
+                |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?)),
             )
             .optional()
             .map_err(db_error)?
@@ -970,7 +974,7 @@ pub(in crate::kanban) fn kanban_environment_start_preflight_operation(
         if revision != expected_workflow_revision {
             return Err("Card changed; reload before starting work".to_string());
         }
-        let _ = (status, finalized);
+        let _ = status;
         require_structural_capability(connection, &id, WorkflowAction::StartWork)?;
         verify_card_binding(connection, &id)?;
         let source: String = connection
@@ -1045,11 +1049,11 @@ pub(in crate::kanban) fn kanban_create_environment(
     with_board_mutation(|connection| {
         ensure_card_directory(&id)?;
         let transaction = connection.savepoint().map_err(db_error)?;
-        let (card_status, workflow_revision, project_id, provider, finalized): (CardStatus, i64, String, String, bool) = transaction
+        let (card_status, workflow_revision, project_id, provider): (CardStatus, i64, String, String) = transaction
             .query_row(
-                "SELECT status, workflow_revision, project_id, external_provider, hierarchy_finalized FROM kanban_cards WHERE id = ?1",
+                "SELECT status, workflow_revision, project_id, external_provider FROM kanban_cards WHERE id = ?1",
                 [&id],
-                |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?, row.get::<_, i64>(4)? != 0)),
+                |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?)),
             )
             .optional()
             .map_err(db_error)?
@@ -1057,7 +1061,7 @@ pub(in crate::kanban) fn kanban_create_environment(
         if workflow_revision != expected_workflow_revision {
             return Err("Card changed; reload before creating its environment".to_string());
         }
-        let _ = (card_status, finalized);
+        let _ = card_status;
         require_structural_capability(&transaction, &id, WorkflowAction::StartWork)?;
         verify_card_binding(&transaction, &id)?;
         let (current_project_path, project_source, configured_branch): (String, String, String) = transaction

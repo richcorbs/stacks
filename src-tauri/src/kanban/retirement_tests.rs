@@ -143,6 +143,46 @@ fn queued_provider_sync_does_not_block_removing_resources() {
     assert!(deletable.blockers.iter().any(|blocker| blocker.code == "unresolved_operation"));
 }
 
+///    A marker left behind after a breakdown was undone made a leaf report itself as an
+///    aggregate: `capabilities()` returns an empty list for aggregates, so the card had no
+///    actions at all. The marker is now read together with the linked children.
+#[test]
+fn a_stale_breakdown_marker_cannot_hide_the_workflow() {
+    let root = tempfile::tempdir().unwrap();
+    let connection = database(root.path());
+    card(&connection, "local:leaf", "needs_human", 0);
+    connection
+        .execute(
+            "UPDATE kanban_cards SET hierarchy_finalized=1 WHERE id='local:leaf'",
+            [],
+        )
+        .unwrap();
+
+    let loaded = super::repository::get_card(&connection, "local:leaf")
+        .unwrap()
+        .unwrap();
+    assert!(!loaded.hierarchy_finalized, "no children means no aggregate");
+    let context = super::cards::workflow_context_for_card(&connection, &loaded).unwrap();
+    assert!(
+        !super::workflow::capabilities(&context).is_empty(),
+        "a leaf with a stale marker still has workflow actions"
+    );
+
+    // The same card with a real child is an aggregate again.
+    card(&connection, "local:child", "needs_human", 0);
+    connection
+        .execute(
+            "UPDATE kanban_cards SET parent_id='local:leaf' WHERE id='local:child'",
+            [],
+        )
+        .unwrap();
+    let parent = super::repository::get_card(&connection, "local:leaf")
+        .unwrap()
+        .unwrap();
+    assert!(parent.hierarchy_finalized, "the marker plus a child is an aggregate");
+    fs::remove_dir_all(root).unwrap();
+}
+
 ///    An idle Pi pane is a live session with a generation, not a stale projection.
 ///    Card 2597 could not be cleaned up at all while its chat pane was open: the row
 ///    could not be cleared (a session existed) and Cleanup was refused because the row
