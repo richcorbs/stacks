@@ -58,7 +58,9 @@ impl Board {
         })
     }
 
-    /// A project row, so cards have an owner when a path is needed.
+    /// A project row, so cards have an owner when a path is needed. Unused by the current
+    /// fixtures; kept because every card-ending test needs one eventually.
+    #[allow(dead_code)]
     pub(in crate::kanban) fn project(&self, id: &str, path: &Path, delivery_workflow: &str) {
         self.with(|| {
             super::repository::with_board_mutation(|connection| {
