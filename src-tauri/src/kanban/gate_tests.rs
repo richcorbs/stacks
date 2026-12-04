@@ -179,7 +179,10 @@ fn the_automatic_pull_gives_up_quietly_on_a_dirty_checkout() {
 
     assert!(sync_target_checkout(&db, "sync-dirty").is_ok(), "the automatic pull never fails a cleanup");
     assert_eq!(git(&target, &["rev-parse", "HEAD"]), base, "the checkout is left alone");
-    assert!(pull_target_checkout(&db, "sync-dirty").is_err(), "the explicit repair still explains itself");
+    assert!(
+        sync_target_checkout_strict(&db, "sync-dirty").is_err(),
+        "the explicit repair still explains itself"
+    );
     drop(root);
 }
 
@@ -250,7 +253,8 @@ fn a_merge_the_remote_ref_has_not_seen_yet_is_a_pull_not_a_rewritten_history() {
     assert!(repair_ids(&verdict).contains(&"pull_target_checkout"));
 
     // And the repair really clears it: it refreshes the remote ref before deciding.
-    pull_target_checkout(&db, "merged-release").unwrap();
+    assert!(sync_target_checkout_strict(&db, "merged-release").unwrap());
+    record_target_pull(&db, "merged-release").unwrap();
     let after = evaluate(&db, "merged-release", GateContext::health()).unwrap();
     assert!(!code_set(&after).contains(&"target_checkout_behind"), "{:?}", code_set(&after));
     assert_eq!(git(&target, &["rev-parse", "HEAD"]), {
@@ -422,7 +426,8 @@ fn stale_target_checkout_offers_a_pull_not_a_rewritten_history() {
     );
 
     // One click: the repair is a fast-forward pull, and the blocker disappears.
-    pull_target_checkout(&db, "stale-target").unwrap();
+    assert!(sync_target_checkout_strict(&db, "stale-target").unwrap());
+    record_target_pull(&db, "stale-target").unwrap();
     let after = evaluate(&db, "stale-target", GateContext::health()).unwrap();
     assert!(!code_set(&after).contains(&"target_checkout_behind"));
     drop(root);

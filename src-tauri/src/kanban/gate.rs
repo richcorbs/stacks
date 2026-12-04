@@ -1433,7 +1433,15 @@ pub(in crate::kanban) fn apply_repair(
             }
         }
         RepairId::PullTargetCheckout => {
-            with_board_mutation(|connection| pull_target_checkout(connection, card_id))?;
+            // The fast-forward is a network fetch plus git work; it must not run while
+            // holding the board's global write lock. Do it outside, then record it inside
+            // a short write of its own.
+            let pulled = with_read_connection(|connection| {
+                super::gate::sync_target_checkout_strict(connection, card_id)
+            })?;
+            if pulled {
+                with_write_connection(|connection| record_target_pull(connection, card_id))?;
+            }
         }
         RepairId::RetryProviderSync => {
             return Err(
@@ -1444,17 +1452,6 @@ pub(in crate::kanban) fn apply_repair(
         _ => return Err(format!("{} cannot be applied automatically", id.label())),
     }
     with_read_connection(|connection| evaluate(connection, card_id, GateContext::health()))
-}
-
-/// The repair button. Runs inside a board mutation, so it can record what it did.
-pub(in crate::kanban) fn pull_target_checkout(
-    connection: &Connection,
-    card_id: &str,
-) -> Result<(), String> {
-    if fast_forward_target_checkout(connection, card_id, true)? {
-        record_target_pull(connection, card_id)?;
-    }
-    Ok(())
 }
 
 /// Bring the target checkout up to date as part of ending a card, without asking. The
@@ -1475,6 +1472,15 @@ pub(in crate::kanban) fn sync_target_checkout(
 /// Record an automatic pull on the card, so the timeline shows what cleanup did. Split
 /// from the fast-forward itself: the pull runs on a read-only connection, the event does
 /// not.
+/// The repair's fast-forward, with the strict explanations, but without touching the
+/// database: callers decide where (and whether) to record it.
+pub(in crate::kanban) fn sync_target_checkout_strict(
+    connection: &Connection,
+    card_id: &str,
+) -> Result<bool, String> {
+    fast_forward_target_checkout(connection, card_id, true)
+}
+
 pub(in crate::kanban) fn record_target_pull(
     connection: &Connection,
     card_id: &str,
