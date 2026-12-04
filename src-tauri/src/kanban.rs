@@ -40,6 +40,8 @@ pub use done_retention::{DoneCleanupCandidate, DoneCleanupPreview, DoneCleanupRe
 mod environment;
 mod gate;
 mod git_effects;
+#[cfg(test)]
+mod test_support;
 mod github_delivery;
 mod health;
 mod hygiene;

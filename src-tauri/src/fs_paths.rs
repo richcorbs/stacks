@@ -118,7 +118,31 @@ fn legacy_is_newer(source: SystemTime, copied: SystemTime) -> bool {
         .is_ok_and(|difference| difference >= Duration::from_secs(1))
 }
 
+#[cfg(test)]
+thread_local! {
+    /// Tests run the production code paths (read/write connections, the board lock, the
+    /// journal) against a temporary data directory instead of the developer's live one.
+    static TEST_APP_DATA_ROOT: std::cell::RefCell<Option<PathBuf>> =
+        const { std::cell::RefCell::new(None) };
+}
+
+/// Run `work` with the app data directory redirected to `root`. Test-only: production code
+/// never chooses its data location at runtime.
+#[cfg(test)]
+pub(crate) fn with_test_app_data_root<T>(root: &Path, work: impl FnOnce() -> T) -> T {
+    let previous = TEST_APP_DATA_ROOT.with(|slot| slot.borrow_mut().replace(root.to_path_buf()));
+    let result = work();
+    TEST_APP_DATA_ROOT.with(|slot| *slot.borrow_mut() = previous);
+    result
+}
+
 pub fn app_data_dir() -> Result<PathBuf, String> {
+    #[cfg(test)]
+    if let Some(root) = TEST_APP_DATA_ROOT.with(|slot| slot.borrow().clone()) {
+        let dir = root.join(app_data_dir_name(current_app_profile()));
+        fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+        return Ok(dir);
+    }
     let dir = app_data_dir_for(current_app_profile())?;
     fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
     Ok(dir)
