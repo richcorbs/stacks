@@ -6,6 +6,7 @@ mod app_events;
 mod app_idle;
 mod automation;
 mod database_backup;
+mod degrade;
 pub mod dev_seed;
 mod fs_paths;
 mod git;

@@ -427,9 +427,9 @@ pub(in crate::kanban) fn retire(
         })
         .unwrap_or(false);
         if pulled {
-            let _ = with_write_connection(|connection| {
+            crate::degrade::best_effort("record the target pull planned before cleanup", with_write_connection(|connection| {
                 super::gate::record_target_pull(connection, &card_id)
-            });
+            }));
         }
     }
 
@@ -552,7 +552,10 @@ pub(in crate::kanban) fn self_heal_before_ending(
     })
     .unwrap_or(false);
     if pulled {
-        let _ = with_write_connection(|connection| super::gate::record_target_pull(connection, card_id));
+        crate::degrade::best_effort(
+            "record the target pull planned before cleanup",
+            with_write_connection(|connection| super::gate::record_target_pull(connection, card_id)),
+        );
     }
     let live = crate::pi_rpc::card_pi_live_generations(pi, card_id).ok();
     apply_self_healing_repairs(card_id, live.as_deref())

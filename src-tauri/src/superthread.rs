@@ -983,7 +983,7 @@ fn terminate_process_group(child: &mut std::process::Child) {
     unsafe {
         libc::kill(-(child.id() as i32), libc::SIGKILL);
     }
-    let _ = child.kill();
+    crate::degrade::incidental("stop the Superthread CLI child", child.kill());
 }
 
 fn read_stream(mut stream: impl Read) -> Result<Vec<u8>, String> {
@@ -1198,7 +1198,7 @@ esac
             vec!["Ada"]
         );
 
-        let _ = fs::remove_file(path);
+        crate::degrade::incidental("remove a Superthread temp file", fs::remove_file(path));
     }
 
     #[cfg(unix)]
@@ -1265,7 +1265,7 @@ esac
             .test_mapping(&deleted)
             .unwrap_err()
             .contains("does not belong"));
-        let _ = fs::remove_file(path);
+        crate::degrade::incidental("remove a Superthread temp file", fs::remove_file(path));
     }
 
     #[cfg(unix)]
@@ -1285,8 +1285,8 @@ printf '%s\n' "$*" > '{}'
             fs::read_to_string(&log).unwrap().trim(),
             "cards update 141 --board board-7 --list done-3"
         );
-        let _ = fs::remove_file(path);
-        let _ = fs::remove_file(log);
+        crate::degrade::incidental("remove a Superthread temp file", fs::remove_file(path));
+        crate::degrade::incidental("remove a Superthread temp file", fs::remove_file(log));
     }
 
     #[cfg(unix)]
@@ -1343,8 +1343,8 @@ esac
             "cards create --board b1 --list l1 --title No brief --output json"
         );
 
-        let _ = fs::remove_file(path);
-        let _ = fs::remove_file(log);
+        crate::degrade::incidental("remove a Superthread temp file", fs::remove_file(path));
+        crate::degrade::incidental("remove a Superthread temp file", fs::remove_file(log));
     }
 
     #[cfg(unix)]
@@ -1374,8 +1374,8 @@ esac
             !marker.exists(),
             "create command ran after validation failed"
         );
-        let _ = fs::remove_file(path);
-        let _ = fs::remove_file(marker);
+        crate::degrade::incidental("remove a Superthread temp file", fs::remove_file(path));
+        crate::degrade::incidental("remove a Superthread temp file", fs::remove_file(marker));
     }
 
     #[cfg(unix)]

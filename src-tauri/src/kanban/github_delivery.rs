@@ -301,7 +301,10 @@ fn with_pull_request_preflight<T>(
     let result = input.map(fetch_pull_request).transpose()
         .and_then(|refresh| with_board_mutation(|connection| work(connection, refresh)));
     if let (Err(error), Some(identity)) = (&result, identity) {
-        let _ = with_board_mutation(|connection| apply_delivery_failure(connection, id, &identity, event_type, error_code, error));
+        crate::degrade::best_effort(
+            "record the delivery failure on the card",
+            with_board_mutation(|connection| apply_delivery_failure(connection, id, &identity, event_type, error_code, error)),
+        );
     }
     result
 }

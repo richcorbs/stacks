@@ -171,7 +171,7 @@ pub(crate) fn with_write_connection<T>(
             Ok(result)
         }
         Err(error) => {
-            let _ = connection.execute_batch("ROLLBACK");
+            crate::degrade::incidental("roll back a failed board mutation", connection.execute_batch("ROLLBACK"));
             Err(error)
         }
     }
@@ -379,7 +379,7 @@ pub(in crate::kanban) fn execute_board_mutation<T>(
     let result = match work(connection) {
         Ok(result) => result,
         Err(error) => {
-            let _ = connection.execute_batch("ROLLBACK");
+            crate::degrade::incidental("roll back a failed board mutation", connection.execute_batch("ROLLBACK"));
             return Err(error);
         }
     };

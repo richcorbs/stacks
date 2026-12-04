@@ -34,10 +34,10 @@ pub(in crate::kanban) fn approve_and_commit_with_failure_record(
 ) -> Result<WorkflowOperationResult, String> {
     let result = approve_and_commit(connection, id, expected_card, expected_environment);
     if let Err(detail) = &result {
-        let _ = connection.execute(
+        crate::degrade::best_effort("record the approval failure on the card", connection.execute(
             "INSERT INTO card_events (card_id, created_at, actor, event_type, outcome, error_code, error_detail) VALUES (?1, ?2, 'user', 'approve_and_commit', 'failure', 'approval_failed', ?3)",
             params![id, unix_timestamp(), detail],
-        );
+        ));
     }
     result
 }
