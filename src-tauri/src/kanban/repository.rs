@@ -345,13 +345,23 @@ pub(crate) fn with_board_mutation<T>(
     let acquired = std::time::Instant::now();
     let mut connection = open_connection(false)?;
     let result = execute_board_mutation(&mut connection, work);
-    if std::env::var_os("STACKS_PROFILE_KANBAN").is_some() {
-        eprintln!("Kanban mutation: wait_ms={} hold_ms={}", waiting.elapsed().saturating_sub(acquired.elapsed()).as_millis(), acquired.elapsed().as_millis());
+    // The lock is global: how long a mutation waits and holds it is the app's contention
+    // signal, so it is recorded always, not only when profiling is switched on.
+    let wait_ms = waiting.elapsed().saturating_sub(acquired.elapsed()).as_millis();
+    let hold_ms = acquired.elapsed().as_millis();
+    if hold_ms > 2_000 || wait_ms > 2_000 {
+        tracing::warn!(wait_ms, hold_ms, "Kanban mutation was slow");
+    } else {
+        tracing::debug!(wait_ms, hold_ms, "Kanban mutation");
     }
     let (result, change) = result?;
     if let (Some(app), Some(change)) = (APP_HANDLE.get(), change) {
         if let Err(error) = app.emit("kanban-board-changed", &change) {
-            eprintln!("Kanban mutation committed at board revision {}, but event delivery failed: {error}", change.board_revision);
+            tracing::error!(
+                board_revision = change.board_revision,
+                %error,
+                "Kanban mutation committed but event delivery failed"
+            );
         }
     }
     Ok(result)

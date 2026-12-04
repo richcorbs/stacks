@@ -12,6 +12,7 @@ mod git;
 mod github;
 mod global_terminal;
 mod kanban;
+mod logging;
 mod menu;
 mod open;
 mod pi_paths;
@@ -86,6 +87,13 @@ use superthread::{
     superthread_create_card, superthread_test_connection, superthread_test_mapping, SuperthreadService,
 };
 use workspace_setup::{cancel_workspace_setup, WorkspaceSetupState};
+
+/// The recent log, newest last. Diagnostics surfaces paste this instead of asking an
+/// operator to describe what happened.
+#[tauri::command]
+fn diagnostics_tail(lines: Option<usize>) -> Vec<String> {
+    logging::tail(lines.unwrap_or(200).min(2_000))
+}
 
 #[tauri::command]
 fn new_id() -> String {
@@ -172,6 +180,7 @@ fn schedule_database_recovery(app: AppHandle, error: String) {
 }
 
 pub fn run() {
+    logging::init();
     if let Some(exit_code) = automation::handle_cli_invocation() {
         std::process::exit(exit_code);
     }
@@ -194,6 +203,7 @@ pub fn run() {
         .manage(automation_state.clone())
         .manage(SuperthreadService::default())
         .invoke_handler(tauri::generate_handler![
+            diagnostics_tail,
             load_store,
             save_store,
             create_project,
