@@ -410,7 +410,7 @@ pub(in crate::kanban) fn cleanup_preflight(
                 record_blocker(&mut report, BlockerCode::RemoteDeletionEvidenceMissing, "Required remote deletion needs matching merged-PR repository, number, and exact head revision evidence.");
             }
             let remote_ref = format!("refs/heads/{source_branch_value}");
-            match git_output(&project_path, &["ls-remote","--heads","origin",&remote_ref]) {
+            match git_output_network(&project_path, &["ls-remote","--heads","origin",&remote_ref]) {
                 Ok(value) if value.is_empty() => report.remote_branch_disposition = "already absent".into(),
                 Ok(value) if value.split_whitespace().next() == Some(effective_revision.as_str()) => {}
                 Ok(_) => record_blocker(&mut report, BlockerCode::RemoteBranchTipChanged, "Remote branch tip changed; it is retained and cannot be deleted with the captured lease."),
@@ -1038,24 +1038,20 @@ pub(in crate::kanban) fn delete_cleanup_remote_branch(
         );
     }
     let remote_ref = format!("refs/heads/{}", operation.source_branch);
-    let output = Command::new("git")
-        .args([
-            "-C",
-            &operation.target_path,
-            "ls-remote",
-            "--heads",
-            "origin",
-            &remote_ref,
-        ])
-        .output()
-        .map_err(|error| format!("Remote branch lookup failed: {error}"))?;
-    if !output.status.success() {
+    let lookup = crate::process::Runner::git(
+        &operation.target_path,
+        &["ls-remote", "--heads", "origin", &remote_ref],
+    )
+    .network()
+    .run()
+    .map_err(|error| format!("Remote branch lookup failed: {error}"))?;
+    if !lookup.success() {
         return Err(format!(
             "Remote branch lookup failed: {}",
-            String::from_utf8_lossy(&output.stderr).trim()
+            lookup.stderr.trim()
         ));
     }
-    let text = String::from_utf8_lossy(&output.stdout);
+    let text = lookup.stdout;
     let Some(tip) = text.split_whitespace().next() else {
         return Ok(());
     };
@@ -1066,24 +1062,19 @@ pub(in crate::kanban) fn delete_cleanup_remote_branch(
         "--force-with-lease={remote_ref}:{}",
         operation.source_revision
     );
-    let deleted = Command::new("git")
-        .args([
-            "-C",
-            &operation.target_path,
-            "push",
-            &lease,
-            "origin",
-            "--delete",
-            &operation.source_branch,
-        ])
-        .output()
-        .map_err(|error| error.to_string())?;
-    if deleted.status.success() {
+    let deleted = crate::process::Runner::git(
+        &operation.target_path,
+        &["push", &lease, "origin", "--delete", &operation.source_branch],
+    )
+    .network()
+    .run()
+    .map_err(|error| error.to_string())?;
+    if deleted.success() {
         Ok(())
     } else {
         Err(format!(
             "Remote branch deletion failed: {}",
-            String::from_utf8_lossy(&deleted.stderr).trim()
+            deleted.stderr.trim()
         ))
     }
 }

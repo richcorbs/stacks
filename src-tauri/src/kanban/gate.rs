@@ -1562,7 +1562,7 @@ fn fast_forward_target_checkout(
     // Re-read the remote first: a merge that landed on the forge is invisible to a
     // stale remote-tracking ref, and neither a self-heal nor a cleanup may depend on the
     // user having fetched. Best effort; the local ref may already be enough.
-    let _ = git_output(
+    let _ = git_output_network(
         &target_path,
         &["fetch", "--quiet", "--no-tags", "origin", &target_branch],
     );

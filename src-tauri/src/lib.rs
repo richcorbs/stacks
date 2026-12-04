@@ -17,6 +17,7 @@ mod menu;
 mod open;
 mod pi_paths;
 mod pi_rpc;
+mod process;
 mod process_group;
 mod project_direct;
 mod pty;

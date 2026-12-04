@@ -6,31 +6,43 @@ use super::{
 };
 
 pub(in crate::kanban) fn git_status_success(path: &str, args: &[&str]) -> Result<bool, String> {
-    Command::new("git")
-        .arg("-C")
-        .arg(path)
-        .args(args)
-        .status()
-        .map(|status| status.success())
-        .map_err(|error| error.to_string())
+    crate::process::Runner::git(path, args)
+        .run()
+        .map(|output| output.success())
+        .map_err(|error| {
+            tracing::warn!(path, args = ?args, %error, "Git probe failed");
+            error.to_string()
+        })
 }
 
 pub(in crate::kanban) fn git_output(path: &str, args: &[&str]) -> Result<String, String> {
-    let output = Command::new("git")
-        .arg("-C")
-        .arg(path)
-        .args(args)
-        .output()
-        .map_err(|error| error.to_string())?;
-    if !output.status.success() {
-        let detail = String::from_utf8_lossy(&output.stderr).trim().to_string();
-        return Err(if detail.is_empty() {
-            format!("Git command failed in {path}")
-        } else {
-            detail
-        });
-    }
-    Ok(String::from_utf8_lossy(&output.stdout).trim().to_string())
+    crate::process::Runner::git(path, args)
+        .run_checked()
+        .map(|output| output.stdout.trim().to_string())
+        .map_err(|error| error.to_string())
+}
+
+/// A git command that talks to the network. It gets the longer deadline, and a failure is
+/// logged because these run inside otherwise-quiet background paths.
+pub(in crate::kanban) fn git_output_network(
+    path: &str,
+    args: &[&str],
+) -> Result<String, String> {
+    crate::process::Runner::git(path, args)
+        .network()
+        .run_checked()
+        .map(|output| output.stdout.trim().to_string())
+        .map_err(|error| {
+            tracing::info!(
+                path,
+                args = ?args,
+                timeout = error.is_timeout(),
+                transient = error.is_transient(),
+                %error,
+                "Network git command failed"
+            );
+            error.to_string()
+        })
 }
 
 pub(in crate::kanban) fn repository_identity(path: &str) -> Result<String, String> {

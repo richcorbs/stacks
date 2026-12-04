@@ -376,8 +376,9 @@ pub(in crate::kanban) async fn kanban_create_pull_request_operation(
                 return get_card(connection, &id)?.ok_or_else(|| "Kanban card was not found".to_string());
             }
             let repository = crate::github::repository_name(&settings.path)?;
-            let push = Command::new("git").args(["-C", &source_path, "push", "--set-upstream", "origin", &branch]).output().map_err(|error| error.to_string())?;
-            if !push.status.success() { return Err(format!("Could not push the card branch: {}", String::from_utf8_lossy(&push.stderr).trim())); }
+            // A push is network work: bounded, and never allowed to prompt for credentials.
+            let push = crate::process::Runner::git(&source_path, &["push", "--set-upstream", "origin", &branch]).long().run().map_err(|error| error.to_string())?;
+            if !push.success() { return Err(format!("Could not push the card branch: {}", push.stderr.trim())); }
             connection.execute("UPDATE kanban_cards SET delivery_operation_stage='branch_pushed' WHERE id=?1", [&id]).map_err(db_error)?;
             let git_dir = git_output(&source_path, &["rev-parse", "--git-dir"])?;
             let metadata_path = { let path = PathBuf::from(git_dir); if path.is_absolute() { path } else { Path::new(&source_path).join(path) }.join("stacks-pr-metadata.json") };
@@ -433,10 +434,10 @@ pub(in crate::kanban) async fn kanban_merge_pull_request_operation(
             transaction.execute("UPDATE kanban_cards SET delivery_operation_stage='deleting_remote_branch' WHERE id=?1", [&id]).map_err(db_error)?;
             transaction.commit().map_err(db_error)?;
             let branch: String = connection.query_row("SELECT branch FROM card_environments WHERE card_id=?1", [&id], |row| row.get(0)).map_err(db_error)?;
-            let deletion = Command::new("git").args(["-C", &settings.path, "push", "origin", "--delete", &branch]).output();
+            let deletion = crate::process::Runner::git(&settings.path, &["push", "origin", "--delete", &branch]).network().run();
             match deletion {
-                Ok(output) if output.status.success() => { connection.execute("UPDATE kanban_cards SET delivery_operation_stage=NULL WHERE id=?1", [&id]).map_err(db_error)?; }
-                Ok(output) => { connection.execute("UPDATE kanban_cards SET delivery_error=?1 WHERE id=?2", params![format!("PR merged, but remote branch deletion needs retry: {}", String::from_utf8_lossy(&output.stderr).trim()), id]).map_err(db_error)?; }
+                Ok(output) if output.success() => { connection.execute("UPDATE kanban_cards SET delivery_operation_stage=NULL WHERE id=?1", [&id]).map_err(db_error)?; }
+                Ok(output) => { connection.execute("UPDATE kanban_cards SET delivery_error=?1 WHERE id=?2", params![format!("PR merged, but remote branch deletion needs retry: {}", output.stderr.trim()), id]).map_err(db_error)?; }
                 Err(error) => { connection.execute("UPDATE kanban_cards SET delivery_error=?1 WHERE id=?2", params![format!("PR merged, but remote branch deletion needs retry: {error}"), id]).map_err(db_error)?; }
             }
             get_card(connection, &id)?.ok_or_else(|| "Kanban card was not found".to_string())
