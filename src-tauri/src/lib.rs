@@ -8,6 +8,7 @@ mod automation;
 mod database_backup;
 mod degrade;
 pub mod dev_seed;
+mod failure;
 mod fs_paths;
 mod git;
 mod github;

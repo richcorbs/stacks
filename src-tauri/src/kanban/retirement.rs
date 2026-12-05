@@ -569,8 +569,8 @@ pub(in crate::kanban) fn self_heal_before_ending(
     apply_self_healing_repairs(card_id, live.as_deref())
 }
 
-/// Split a retirement error into a machine-readable code and the message the operator sees.
-/// The code is what a UI or an agent can branch on; the message stays the explanation.
+/// The journal code for a retirement failure, from the class the failure reports. The
+/// message stays the explanation; the code is what a UI or an agent can branch on.
 fn failure_code(error: &str) -> (&'static str, &str) {
     if let Some((code, message)) = error.split_once('\n') {
         if let Some(specific) = code.strip_prefix("retirement_blocked") {
@@ -586,17 +586,13 @@ fn failure_code(error: &str) -> (&'static str, &str) {
             );
         }
     }
-    // A workflow action the card's own state does not allow is a blocker, not a bug.
-    if error.contains("is not available while card is") || error.contains("has no workflow") {
-        return ("retirement_blocked:workflow", error);
-    }
-    if error.starts_with("conflict:") || error.contains("reload before") || error.contains("changed after") {
-        return ("retirement_conflict", error);
-    }
-    if error.contains("did not finish within") || error.contains("could not be started") {
-        return ("retirement_transient", error);
-    }
-    ("retirement_failed", error)
+    let code = match crate::failure::classify(error) {
+        crate::failure::FailureKind::Blocked => "retirement_blocked:workflow",
+        crate::failure::FailureKind::Conflict => "retirement_conflict",
+        crate::failure::FailureKind::Transient => "retirement_transient",
+        _ => "retirement_failed",
+    };
+    (code, error)
 }
 
 fn apply_self_healing_repairs(

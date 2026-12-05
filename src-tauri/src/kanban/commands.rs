@@ -311,12 +311,15 @@ pub async fn kanban_approve_and_commit(
     expected_workflow_revision: i64,
     expected_environment_revision: i64,
 ) -> Result<WorkflowOperationResult, String> {
-    kanban_approve_and_commit_operation(
-        id,
-        expected_workflow_revision,
-        expected_environment_revision,
+    crate::failure::classify_command(
+        "approve_and_commit",
+        kanban_approve_and_commit_operation(
+            id,
+            expected_workflow_revision,
+            expected_environment_revision,
+        )
+        .await,
     )
-    .await
 }
 
 #[tauri::command]
@@ -418,26 +421,29 @@ pub async fn kanban_cleanup_environment(
     expected_target_branch: Option<String>,
     cleanup_anyway: bool,
 ) -> Result<KanbanCard, String> {
-    kanban_cleanup_environment_operation(
-        app,
-        id,
-        expected_workflow_revision,
-        expected_environment_revision,
-        expected_source_revision,
-        expected_target_revision,
-        expected_repository_id,
-        expected_primary_checkout,
-        expected_target_branch,
-        cleanup_anyway,
+    crate::failure::classify_command(
+        "cleanup_environment",
+        kanban_cleanup_environment_operation(
+            app,
+            id,
+            expected_workflow_revision,
+            expected_environment_revision,
+            expected_source_revision,
+            expected_target_revision,
+            expected_repository_id,
+            expected_primary_checkout,
+            expected_target_branch,
+            cleanup_anyway,
+        )
+        .await,
     )
-    .await
 }
 
 #[tauri::command]
 pub async fn kanban_refresh_pull_request(
     id: String,
 ) -> Result<KanbanPullRequestRefreshResult, String> {
-    kanban_refresh_pull_request_operation(id).await
+    crate::failure::classify_command("refresh_pull_request", kanban_refresh_pull_request_operation(id).await)
 }
 
 #[tauri::command]
@@ -446,7 +452,11 @@ pub async fn kanban_create_pull_request(
     expected_workflow_revision: i64,
     feature_environment: bool,
 ) -> Result<KanbanCard, String> {
-    kanban_create_pull_request_operation(id, expected_workflow_revision, feature_environment).await
+    crate::failure::classify_command(
+        "create_pull_request",
+        kanban_create_pull_request_operation(id, expected_workflow_revision, feature_environment)
+            .await,
+    )
 }
 
 #[tauri::command]
