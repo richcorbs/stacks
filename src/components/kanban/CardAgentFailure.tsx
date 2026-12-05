@@ -22,6 +22,7 @@ import {
 } from '../../kanban/agentRecovery';
 import { recordKanbanAgentRetry } from '../../kanban/api';
 import type { KanbanCardDetail } from '../../kanban/types';
+import { errorMessage } from '../../appError';
 
 export function CardAgentFailure({ card, project, onCardUpdated, onStartWork, onError }: {
   card: KanbanCardDetail;
@@ -42,7 +43,7 @@ export function CardAgentFailure({ card, project, onCardUpdated, onStartWork, on
 
   useEffect(() => {
     if (!modelPicker) return;
-    controller.initializeAndHydrate().catch((value) => setError(value instanceof Error ? value.message : String(value)));
+    controller.initializeAndHydrate().catch((value) => setError(errorMessage(value)));
   }, [controller, modelPicker]);
 
   useEffect(() => {
@@ -61,7 +62,7 @@ export function CardAgentFailure({ card, project, onCardUpdated, onStartWork, on
   const transient = isTransientAgentFailure(failure);
 
   const report = (value: unknown) => {
-    const message = value instanceof Error ? value.message : String(value);
+    const message = errorMessage(value);
     setError(message);
     onError(message);
   };

@@ -34,6 +34,7 @@ import type { GlobalTerminalCommand } from '../globalTerminalState';
 import type { AppEventMap, EventBroker } from '../applicationEvents';
 import type { GlobalSettingsSection, SettingsPageId } from '../components/SettingsDialog';
 import { presentedToast, useLoadingSnapshot, type LoadingCoordinator } from '../loadingState';
+import { errorMessage } from '../appError';
 
 function dialogProject(draft: Extract<DialogState, { kind: 'editProject' }>, current: Project): Project {
   return { ...current, color_id: draft.colorId, enable_mcp: draft.enableMcp ?? false, mcp_env_names: draft.mcpEnvNames ?? '', name: draft.name.trim(), path: draft.path.trim(), kanban_source: draft.kanbanSource ?? 'local',
@@ -217,7 +218,7 @@ export function useAppRootModel(events: EventBroker<AppEventMap>, loading: Loadi
       const saved = await invoke<Store>('delete_project', { projectId: confirmDeleteProjectId }); setStore(saved);
       if (appSettings.kanban_project_id === confirmDeleteProjectId) setAppSettings((current) => ({ ...current, kanban_project_id: null }));
       setConfirmDeleteProjectId(null);
-    } catch (error) { showToast(error instanceof Error ? error.message : String(error)); }
+    } catch (error) { showToast(errorMessage(error)); }
   }
 
   async function startCardWork(cardId: string): Promise<KanbanCard | null> {
@@ -256,7 +257,7 @@ export function useAppRootModel(events: EventBroker<AppEventMap>, loading: Loadi
       if (!await launchWorkAgent(cardId, store.projects)) throw new Error('The card changed before its work agent could start');
       const current = (await fetchKanbanCard(cardId)).card;
       showToast(`Started work on #${current.external_id}`); return current;
-    } catch (error) { throw new Error(`Could not start work: ${error instanceof Error ? error.message : String(error)}`); }
+    } catch (error) { throw new Error(`Could not start work: ${errorMessage(error)}`); }
     finally { startingCardIds.current.delete(cardId); }
   }
   async function cleanupCard(card: KanbanCard, evidence: import('../kanban/types').CleanupPreflight) {

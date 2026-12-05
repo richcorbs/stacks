@@ -1,5 +1,6 @@
 import { invoke } from '@tauri-apps/api/core';
 import { applicationEvents } from './applicationEvents';
+import { errorMessage } from './appError';
 
 export type ProjectNotesRecord = { notes: string; revision: number };
 export type ProjectNotesStatus = 'loading' | 'saving' | 'saved' | 'error';
@@ -116,7 +117,7 @@ export class ProjectNotesDraft {
   }
 }
 
-function message(error: unknown) { return error instanceof Error ? error.message : String(error); }
+function message(error: unknown) { return errorMessage(error); }
 
 const pendingNotes = new Map<string, ProjectNotesDraft>();
 

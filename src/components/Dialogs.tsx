@@ -3,6 +3,7 @@ import type { DialogState } from '../types';
 import { DialogFields, dialogSubmitLabel } from './DialogFields';
 import { projectColor } from '../projectColor';
 import { handleDialogShortcut } from './dialogShortcut';
+import { errorMessage } from '../appError';
 
 export function Dialog({ dialog, setDialog, onCancel, onSubmit }: {
   dialog: DialogState;
@@ -18,7 +19,7 @@ export function Dialog({ dialog, setDialog, onCancel, onSubmit }: {
   return <div className="modalBackdrop" onMouseDown={() => { if (!submitting) onCancel(); }}>
     <form className="modal projectDialog" data-project-color={projectColor(dialog.colorId)} onMouseDown={(event) => event.stopPropagation()} onKeyDown={(event) => { handleDialogShortcut(event); if (event.key === 'Escape' && !submitting) { event.preventDefault(); onCancel(); } }} onSubmit={async (event) => {
       event.preventDefault(); if (submittingRef.current) return; submittingRef.current = true; setSubmitting(true); setSubmitError(null);
-      try { await onSubmit(); } catch (error) { setSubmitError(error instanceof Error ? error.message : String(error)); } finally { submittingRef.current = false; setSubmitting(false); }
+      try { await onSubmit(); } catch (error) { setSubmitError(errorMessage(error)); } finally { submittingRef.current = false; setSubmitting(false); }
     }}>
       <h2>{dialog.kind === 'project' ? 'Add Project' : 'Edit Project'}</h2>
       <div className="dialogBody">

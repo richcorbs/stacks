@@ -4,6 +4,7 @@ import type { KanbanCard, KanbanCardSummary } from './types';
 import { mergeKanbanPullRequest } from './api';
 import { deliveryStep, type PrCheck } from './deliveryStep';
 import { PrRefreshSchedule } from './prRefreshSchedule';
+import { errorMessage } from '../appError';
 
 export type BoardPrMergeIntent = 'merge' | 'merge-and-cleanup';
 
@@ -132,12 +133,12 @@ export function useBoardPrMerge({ cards, projects, prChecks, reconcile, reload, 
               message = null;
               setCanRetryCleanup(false);
             } catch (failure) {
-              message = `PR merged successfully, but cleanup could not begin: ${failure instanceof Error ? failure.message : String(failure)}`;
+              message = `PR merged successfully, but cleanup could not begin: ${errorMessage(failure)}`;
             }
           }
         }
       } catch (failure) {
-        message = failure instanceof Error ? failure.message : String(failure);
+        message = errorMessage(failure);
         try {
           const persisted = await reload(target.card.id);
           reconcile(persisted);

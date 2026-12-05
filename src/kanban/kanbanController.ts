@@ -6,6 +6,7 @@ import { KanbanCrudService } from './cardCrudService';
 import { KanbanProviderSyncService } from './providerSyncService';
 import { KanbanWorkflowLifecycleService, type LifecycleSession } from './workflowLifecycleService';
 import type { BoardChange, BoardSnapshot, CardSnapshot, KanbanCardDetail, KanbanCardSummary, KanbanStatus, PiLifecycleIntent, SuperthreadIntegration, SuperthreadSnapshot } from './types';
+import { errorMessage } from '../appError';
 
 export type KanbanControllerSnapshot = Readonly<{
   cards: readonly KanbanCardSummary[];
@@ -258,4 +259,3 @@ export function matchesRefreshSnapshot(current: KanbanCardSummary, expected: Kan
     && current.environment?.target_branch === expected.environment?.target_branch;
 }
 
-function errorMessage(error: unknown) { return error instanceof Error ? error.message : String(error); }

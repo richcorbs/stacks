@@ -1,5 +1,6 @@
 import type { CardWorkflowAction } from './workflowActions';
 import type { KanbanCard } from './types';
+import { errorMessage } from '../appError';
 
 export type CardWorkflowExecutorDependencies = {
   confirm: (title: string, detail: string, action: CardWorkflowAction) => boolean | Promise<boolean>;
@@ -83,4 +84,4 @@ export async function executeCardWorkflowAction(action: CardWorkflowAction, card
   }
 }
 
-function message(error: unknown) { return error instanceof Error ? error.message : String(error); }
+function message(error: unknown) { return errorMessage(error); }

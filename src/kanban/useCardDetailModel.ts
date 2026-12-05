@@ -4,6 +4,7 @@ import type { KanbanCard } from './types';
 import { canEditKanbanCard, hasDirtyCardDraft } from './cardEditing';
 import { initialCardView, type CardView } from './cardView';
 import { availableCardDetailTabs, displayedCardDetailTabs, CardRevisionTracker, resolveCardDetailNavigation, validCardDetailView, type CardDetailNavigationCommand, type CardDetailTabAvailability } from './cardDetailModel';
+import { errorMessage } from '../appError';
 
 export function useCardDetailModel({ card, initialView, availability, onUpdate, confirmDiscard, onViewSelected }: {
   card: KanbanCard;
@@ -80,7 +81,7 @@ export function useCardDetailModel({ card, initialView, availability, onUpdate, 
       setDraftTitle(updated.title); setDraftContent(updated.content); setEditing(false);
       return updated;
     } catch (error) {
-      setEditError(error instanceof Error ? error.message : String(error));
+      setEditError(errorMessage(error));
     } finally { savingRef.current = false; setSaving(false); }
   }, [draftContent, draftTitle, onUpdate]);
 

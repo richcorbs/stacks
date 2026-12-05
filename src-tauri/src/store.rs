@@ -345,9 +345,11 @@ pub(crate) fn migrate_store_schema(connection: &Connection) -> Result<(), String
 }
 
 #[tauri::command]
-pub fn load_store() -> Result<ProjectStore, String> {
+pub fn load_store() -> Result<ProjectStore, crate::app_error::AppError> { crate::app_error::string_result((|| {
     kanban::with_read_connection(|connection| read_store(connection))
-}
+
+    })())
+    .map_err(crate::app_error::AppError::from) }
 
 pub(crate) fn migrate_legacy_data(connection: &mut Connection) -> Result<(), String> {
     migrate_legacy_card_environments(connection)
@@ -401,11 +403,13 @@ pub struct ProjectNotes {
 }
 
 #[tauri::command]
-pub fn load_project_notes(project_id: String) -> Result<ProjectNotes, String> {
+pub fn load_project_notes(project_id: String) -> Result<ProjectNotes, crate::app_error::AppError> { crate::app_error::string_result((|| {
     kanban::with_read_connection(|connection| {
         load_project_notes_from_connection(connection, &project_id)
     })
-}
+
+    })())
+    .map_err(crate::app_error::AppError::from) }
 
 fn load_project_notes_from_connection(
     connection: &Connection,
@@ -435,11 +439,13 @@ pub fn save_project_notes(
     project_id: String,
     notes: String,
     expected_revision: i64,
-) -> Result<ProjectNotes, String> {
+) -> Result<ProjectNotes, crate::app_error::AppError> { crate::app_error::string_result((|| {
     kanban::with_write_connection(|connection| {
         save_project_notes_to_connection(connection, &project_id, &notes, expected_revision)
     })
-}
+
+    })())
+    .map_err(crate::app_error::AppError::from) }
 
 fn save_project_notes_to_connection(
     connection: &Connection,
@@ -507,7 +513,7 @@ fn store_affects_board(store: &ProjectStore) -> Result<bool, String> {
 }
 
 #[tauri::command]
-pub fn save_store(store: ProjectStore) -> Result<(), String> {
+pub fn save_store(store: ProjectStore) -> Result<(), crate::app_error::AppError> { crate::app_error::string_result((|| {
     let affects_board = store_affects_board(&store)?;
     let persist = |connection: &mut Connection| write_store(connection, &store);
     if affects_board {
@@ -516,7 +522,9 @@ pub fn save_store(store: ProjectStore) -> Result<(), String> {
         kanban::with_write_connection(persist)?;
     }
     Ok(())
-}
+
+    })())
+    .map_err(crate::app_error::AppError::from) }
 
 fn validate_project_input(input: &ProjectConfigurationInput) -> Result<(), String> {
     if input.name.trim().is_empty() || input.path.trim().is_empty() {
@@ -760,13 +768,14 @@ fn project_configuration_changes(current: &ProjectConfigurationInput, next: &Pro
 pub async fn create_project(
     service: State<'_, SuperthreadService>,
     mut input: ProjectConfigurationInput,
-) -> Result<ProjectStore, String> {
+) -> Result<ProjectStore, crate::app_error::AppError> { crate::app_error::string_result(async {
     input.mcp_env_names = normalize_mcp_env_names(&input.mcp_env_names)?;
     normalize_project_configuration(&mut input);
     validate_live_superthread_configuration(service.inner().clone(), &mut input).await?;
     normalize_project_configuration(&mut input);
     create_project_validated(input)
-}
+
+    }.await) .map_err(crate::app_error::AppError::from) }
 
 fn create_project_validated(input: ProjectConfigurationInput) -> Result<ProjectStore, String> {
     validate_project_input(&input)?;
@@ -849,7 +858,7 @@ pub async fn update_project_configuration(
     service: State<'_, SuperthreadService>,
     pi_registry: State<'_, Mutex<crate::pi_rpc::PiRpcRegistry>>,
     mut input: ProjectConfigurationInput,
-) -> Result<ProjectStore, String> {
+) -> Result<ProjectStore, crate::app_error::AppError> { crate::app_error::string_result(async {
     let provider = service.inner().clone();
     input.mcp_env_names = normalize_mcp_env_names(&input.mcp_env_names)?;
     normalize_project_configuration(&mut input);
@@ -904,7 +913,8 @@ pub async fn update_project_configuration(
         let _ = tauri::async_runtime::spawn_blocking(move || kanban::run_pending_once(provider, None)).await;
     }
     Ok(saved)
-}
+
+    }.await) .map_err(crate::app_error::AppError::from) }
 
 async fn validate_live_superthread_configuration(
     service: SuperthreadService,
@@ -1144,7 +1154,7 @@ fn update_project_configuration_row(
 }
 
 #[tauri::command]
-pub fn delete_project(project_id: String) -> Result<ProjectStore, String> {
+pub fn delete_project(project_id: String) -> Result<ProjectStore, crate::app_error::AppError> { crate::app_error::string_result((|| {
     let (store, removed_cards) = kanban::with_board_mutation(|connection| {
         let source = connection
             .query_row(
@@ -1196,7 +1206,9 @@ pub fn delete_project(project_id: String) -> Result<ProjectStore, String> {
         }
     }
     Ok(store)
-}
+
+    })())
+    .map_err(crate::app_error::AppError::from) }
 
 fn migrate_legacy_card_environments(connection: &mut Connection) -> Result<(), String> {
     let transaction = connection.transaction().map_err(db_error)?;

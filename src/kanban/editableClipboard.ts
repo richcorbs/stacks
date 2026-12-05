@@ -1,4 +1,5 @@
 import { normalizeClipboardText } from '../clipboard';
+import { errorMessage } from '../appError';
 
 export type EditableClipboardControl = Pick<
   HTMLInputElement | HTMLTextAreaElement,
@@ -92,7 +93,7 @@ export async function handleEditableClipboardKeyDown({
     applyReplacement(control, replaceSelection(value, selectionStart, selectionEnd, clipboardText), setValue, requestFrame, isCurrent);
     return true;
   } catch (error) {
-    showError(`Could not ${action}: ${error instanceof Error ? error.message : String(error)}`);
+    showError(`Could not ${action}: ${errorMessage(error)}`);
     return true;
   }
 }

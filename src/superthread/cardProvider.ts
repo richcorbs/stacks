@@ -1,5 +1,6 @@
 import type { KanbanSyncCard, SuperthreadIntegration, SuperthreadParentHydration, SuperthreadSnapshot } from '../kanban/types';
 import { createSuperthreadCard, fetchSuperthreadBoards, fetchSuperthreadCard, fetchSuperthreadCards, fetchSuperthreadLists } from './api';
+import { errorMessage } from '../appError';
 
 export type SuperthreadConfiguration = {
   ownerProjectId: string;
@@ -167,8 +168,4 @@ function normalizeExternalId(id: string) {
 
 function compareIds(left: string, right: string) {
   return left.localeCompare(right, undefined, { numeric: true });
-}
-
-function errorMessage(error: unknown) {
-  return error instanceof Error ? error.message : String(error);
 }

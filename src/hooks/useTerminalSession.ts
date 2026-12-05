@@ -10,6 +10,7 @@ import { notifyTerminalStartup } from '../terminalStartup';
 import { applicationEvents } from '../applicationEvents';
 import { applyTerminalAppearance } from '../terminalAppearance';
 import { sendTerminalInput } from '../terminalInput';
+import { errorMessage } from '../appError';
 
 let terminalSessionFactoryPromise: Promise<typeof import('../terminalSessionFactory')> | null = null;
 
@@ -171,7 +172,7 @@ export function useTerminalSession({
             notifyTerminalStartup({ terminalId: terminal.id, ok: false, error });
           })
           .catch((e) => {
-            const error = e instanceof Error ? e.message : String(e);
+            const error = errorMessage(e);
             createdSession.starting = false;
             createdSession.startupError = error;
             term.writeln(`\r\nPTY error: ${error}\r\n`);

@@ -5,6 +5,7 @@ import { fetchKanbanCard } from './api';
 import { activeAgentFailure, activeAgentRetry, isTransientAgentFailure } from './agentFailure';
 import { claimCardRetry, continueCardAgent, scheduleNextCardRetry } from './agentRecovery';
 import type { KanbanCardDetail, KanbanCardSummary } from './types';
+import { errorMessage } from '../appError';
 
 const retrying = new Set<string>();
 const schedulingNext = new Set<string>();
@@ -38,7 +39,7 @@ export function useAgentRetryScheduler(
         applyCard(snapshot.card);
         await continueCardAgent(detail, project);
       } catch (error) {
-        showAppToast(`Automatic retry failed: ${error instanceof Error ? error.message : String(error)}`);
+        showAppToast(`Automatic retry failed: ${errorMessage(error)}`);
       } finally {
         retrying.delete(key);
       }
@@ -68,7 +69,7 @@ export function useAgentRetryScheduler(
           const snapshot = await scheduleNextCardRetry(detail, currentRetry);
           if (snapshot) applyCard(snapshot.card);
         }).catch((error) => {
-          showAppToast(`Could not schedule another retry: ${error instanceof Error ? error.message : String(error)}`);
+          showAppToast(`Could not schedule another retry: ${errorMessage(error)}`);
         }).finally(() => schedulingNext.delete(key));
       }
     }

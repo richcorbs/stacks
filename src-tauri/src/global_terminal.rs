@@ -120,7 +120,7 @@ fn load(connection: &Connection) -> Result<Option<GlobalTerminalState>, String> 
 }
 
 #[tauri::command]
-pub fn global_terminal_load_or_create() -> Result<GlobalTerminalState, String> {
+pub fn global_terminal_load_or_create() -> Result<GlobalTerminalState, crate::app_error::AppError> { crate::app_error::string_result((|| {
     kanban::with_write_connection(|connection| {
         if let Some(state) = load(connection)? {
             return Ok(state);
@@ -133,14 +133,16 @@ pub fn global_terminal_load_or_create() -> Result<GlobalTerminalState, String> {
         ).map_err(db_error)?;
         load(connection)?.ok_or_else(|| "Could not initialize the top-level terminal".to_string())
     })
-}
+
+    })())
+    .map_err(crate::app_error::AppError::from) }
 
 #[tauri::command]
 pub fn global_terminal_save(
     tabs: Vec<GlobalTerminalTab>,
     selected_tab_id: String,
     expected_revision: i64,
-) -> Result<GlobalTerminalState, String> {
+) -> Result<GlobalTerminalState, crate::app_error::AppError> { crate::app_error::string_result((|| {
     kanban::with_write_connection(|connection| {
         let (tabs, selected_tab_id) = normalize(tabs, selected_tab_id);
         let changed = connection.execute(
@@ -152,7 +154,9 @@ pub fn global_terminal_save(
         }
         load(connection)?.ok_or_else(|| "Top-level terminal state was not found".to_string())
     })
-}
+
+    })())
+    .map_err(crate::app_error::AppError::from) }
 
 fn unix_timestamp() -> i64 {
     std::time::SystemTime::now()

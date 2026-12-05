@@ -129,21 +129,21 @@ export type BoundaryCardRuntimeCleanupResult = {
   card: KanbanCardDetail;
   outcomes: (RuntimeResourceOutcome)[];
 };
-// Command kanban_cards(): Result<BoardSnapshot, String>
+// Command kanban_cards(): Result<BoardSnapshot, crate::app_error::AppError>
 export type BoundaryRequest_kanban_cards = {  };
-// Command kanban_card_snapshot(id: String): Result<CardSnapshot, String>
+// Command kanban_card_snapshot(id: String): Result<CardSnapshot, crate::app_error::AppError>
 export type BoundaryRequest_kanban_card_snapshot = { id: string };
-// Command kanban_cleanup_preflight(app: AppHandle, id: String): Result<CleanupPreflight, String>
+// Command kanban_cleanup_preflight(app: AppHandle, id: String): Result<CleanupPreflight, crate::app_error::AppError>
 export type BoundaryRequest_kanban_cleanup_preflight = { id: string };
-// Command kanban_start_environment(state: State<'_, WorkspaceSetupState>, service: State<'_, SuperthreadService>, id: String, expected_workflow_revision: i64, setup_command: String, custom_command: bool, explicit_retry: Option<bool>,): Result<KanbanCard, String>
+// Command kanban_start_environment(state: State<'_, WorkspaceSetupState>, service: State<'_, SuperthreadService>, id: String, expected_workflow_revision: i64, setup_command: String, custom_command: bool, explicit_retry: Option<bool>,): Result<KanbanCard, crate::app_error::AppError>
 export type BoundaryRequest_kanban_start_environment = { id: string; expectedWorkflowRevision: number; setupCommand: string; customCommand: boolean; explicitRetry?: boolean };
-// Command kanban_cleanup_environment_creation(id: String): Result<KanbanCard, String>
+// Command kanban_cleanup_environment_creation(id: String): Result<KanbanCard, crate::app_error::AppError>
 export type BoundaryRequest_kanban_cleanup_environment_creation = { id: string };
-// Command kanban_apply_pi_lifecycle_intent(id: String, thread: PiThread, intent: PiLifecycleIntent, generation: String, event_id: String, event_order: Option<i64>, failure_detail: Option<String>,): Result<CardSnapshot, String>
+// Command kanban_apply_pi_lifecycle_intent(id: String, thread: PiThread, intent: PiLifecycleIntent, generation: String, event_id: String, event_order: Option<i64>, failure_detail: Option<String>,): Result<CardSnapshot, crate::app_error::AppError>
 export type BoundaryRequest_kanban_apply_pi_lifecycle_intent = { id: string; thread: 'planning' | 'work'; intent: BoundaryPiLifecycleIntent; generation: string; eventId: string; eventOrder?: number; failureDetail?: string };
-// Command kanban_close_card(id: String, expected_revision: i64, pi_registry: State<'_, Mutex<PiRpcRegistry>>, pty_registry: State<'_, Mutex<PtyRegistry>>, service: State<'_, SuperthreadService>,): Result<CardRuntimeCleanupResult, String>
+// Command kanban_close_card(id: String, expected_revision: i64, pi_registry: State<'_, Mutex<PiRpcRegistry>>, pty_registry: State<'_, Mutex<PtyRegistry>>, service: State<'_, SuperthreadService>,): Result<CardRuntimeCleanupResult, crate::app_error::AppError>
 export type BoundaryRequest_kanban_close_card = { id: string; expectedRevision: number };
-// Command kanban_retry_runtime_cleanup(id: String, pi_registry: State<'_, Mutex<PiRpcRegistry>>, pty_registry: State<'_, Mutex<PtyRegistry>>,): Result<CardRuntimeCleanupResult, String>
+// Command kanban_retry_runtime_cleanup(id: String, pi_registry: State<'_, Mutex<PiRpcRegistry>>, pty_registry: State<'_, Mutex<PtyRegistry>>,): Result<CardRuntimeCleanupResult, crate::app_error::AppError>
 export type BoundaryRequest_kanban_retry_runtime_cleanup = { id: string };
 
 type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends (<T>() => T extends B ? 1 : 2) ? true : false;

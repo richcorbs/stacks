@@ -45,6 +45,7 @@ import type { WorkView } from '../../directWork';
 import { executeCardWorkflowAction, type CardWorkflowExecutorDependencies } from '../../kanban/cardWorkflowExecutor';
 import { CleanupPreflightDialog } from './CleanupPreflightDialog';
 import { sameActionRevisions } from '../../kanban/detailSessionCache';
+import { appErrorInfo, errorMessage } from '../../appError';
 
 function scriptedDeliveryLabel(stage: NonNullable<KanbanCard['scripted_delivery']>['stage']) {
   return ({ merged: 'Merged locally', pushing: 'Pushing…', push_failed: 'Push failed', pushed: 'Pushed', deploying: 'Deploying…', deployment_failed: 'Deployment failed', cancelled: 'Deployment cancelled', uncertain: 'Deployment outcome uncertain', deployed: 'Deployed' } as const)[stage];
@@ -206,7 +207,7 @@ export function KanbanCardDetail({ card, cards, projects, terminalFontSize, term
       terminalWorkspace.applyEnvironment(updated);
       setActionError(null);
     } catch (error) {
-      setActionError(error instanceof Error ? error.message : String(error));
+      setActionError(errorMessage(error));
     } finally {
       setReloadingCard(false);
     }
@@ -378,11 +379,16 @@ export function KanbanCardDetail({ card, cards, projects, terminalFontSize, term
             return;
           }
         } catch (error) {
-          setActionError(`Could not verify current card details: ${error instanceof Error ? error.message : String(error)}`);
+          setActionError(`Could not verify current card details: ${errorMessage(error)}`);
           return;
         }
       }
       return await executeCardWorkflowAction(action, card, workflowDependencies);
+    } catch (error) {
+      // A failure that says "the card moved" is one the app can act on: re-read it, so the
+      // operator sees the current state instead of being told to reload.
+      if (appErrorInfo(error).reload) await reloadCard().catch(() => undefined);
+      throw error;
     } finally {
       if (cancelling) cancellationPendingRef.current = false;
       else actionPendingRef.current = false;

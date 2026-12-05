@@ -3,6 +3,7 @@ import { deletePiSessionController, getPiSessionController, type PiSessionConfig
 import { fetchKanbanCard, recordKanbanAgentLaunchFailure } from './api';
 import { cardChatPrompt, cardPaneId, cardWorkspaceId } from './cardWorkspace';
 import type { KanbanCard } from './types';
+import { errorMessage } from '../appError';
 
 export type WorkAgentLaunchDependencies = {
   latestCard: (cardId: string) => Promise<KanbanCard | null>;
@@ -86,4 +87,3 @@ function eligibleWorkLaunch(card: KanbanCard | null, projects: Project[]) {
 }
 
 export function resetWorkAgentLaunchesForTests() { launches.clear(); }
-function errorMessage(error: unknown) { return error instanceof Error ? error.message : String(error); }

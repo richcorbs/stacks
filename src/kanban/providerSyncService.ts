@@ -1,5 +1,6 @@
 import { KanbanSyncRequestGate } from './syncRequestGate';
 import type { BoardChange, KanbanCardSummary, SuperthreadIntegration } from './types';
+import { errorMessage } from '../appError';
 
 export type ProviderSyncState = { syncing: boolean; providerError: string | null };
 
@@ -84,4 +85,3 @@ export function superthreadHierarchyFailureToast(failures: Array<{ scope: string
     : `Could not refresh hierarchy for parent${parentIds.length === 1 ? '' : 's'} ${parentIds.map((id) => `#${id}`).join(', ')}`;
 }
 
-function errorMessage(error: unknown) { return error instanceof Error ? error.message : String(error); }

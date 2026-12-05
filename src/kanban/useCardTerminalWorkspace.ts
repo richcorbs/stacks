@@ -13,6 +13,7 @@ import { LayoutSaveCoordinator, type LayoutSaveSnapshot } from './layoutSaveCoor
 import type { CardView } from './cardView';
 import { WorkspaceShellController } from '../workspaceShellController';
 import { useWorkspaceShell } from '../components/WorkspaceShellView';
+import { errorMessage } from '../appError';
 
 type CardLayoutSnapshot = LayoutSaveSnapshot<{
   splitLayout: SplitNode;
@@ -93,7 +94,7 @@ export function useCardTerminalWorkspace({ card, cardPath, activeView, setAction
         return { layoutRevision: updated.environment.layout_revision, value: updated };
       },
       onSaved: (_snapshot, updated) => onCardUpdatedRef.current(preserveRevisionValues(updated)),
-      onError: (error) => setActionError(error instanceof Error ? error.message : String(error)),
+      onError: (error) => setActionError(errorMessage(error)),
     });
     coordinatorRef.current = coordinator;
     controller.replaceLayout(environment.split_layout, focused);

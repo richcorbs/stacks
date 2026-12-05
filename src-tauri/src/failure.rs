@@ -103,16 +103,22 @@ pub(crate) fn classify(message: &str) -> FailureKind {
     FailureKind::Internal
 }
 
+/// Log a failure with its class and the two questions callers ask of it.
+pub(crate) fn log_failure(message: &str, kind: FailureKind) {
+    let (retryable, reload) = (kind.retryable(), kind.requires_reload());
+    if kind == FailureKind::Internal {
+        tracing::error!(kind = %kind, retryable, reload, detail = %message, "Command failed");
+    } else {
+        tracing::info!(kind = %kind, retryable, reload, detail = %message, "Command failed");
+    }
+}
+
 /// Pass a command failure through unchanged, but record its class first. The message the
 /// frontend shows is untouched.
 pub(crate) fn note_command_failure(command: &str, message: String) -> String {
     let kind = classify(&message);
-    let (retryable, reload) = (kind.retryable(), kind.requires_reload());
-    if kind == FailureKind::Internal {
-        tracing::error!(command, kind = %kind, retryable, reload, detail = %message, "Command failed");
-    } else {
-        tracing::info!(command, kind = %kind, retryable, reload, detail = %message, "Command failed");
-    }
+    let _ = command;
+    log_failure(&message, kind);
     message
 }
 

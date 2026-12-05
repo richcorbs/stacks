@@ -6,6 +6,7 @@ import type { KanbanCardSummary } from './types';
 import { handleEditableClipboardKeyDown } from './editableClipboard';
 import { preselectedCardProject } from './projectScope';
 import { applicationEvents } from '../applicationEvents';
+import { errorMessage } from '../appError';
 
 export function useNewCardDialog({
   creationProjects,
@@ -78,12 +79,12 @@ export function useNewCardDialog({
       const filteredOut = Boolean(filterProjectId && filterProjectId !== destination.id);
       showAppToast(filteredOut ? `Card added to ${destination.name}; it is hidden by the current filter` : `Card added to ${destination.name}`);
       if (destinationKind === 'refining') {
-        void refine(card).catch((launchError) => showAppToast(launchError instanceof Error ? launchError.message : String(launchError)));
+        void refine(card).catch((launchError) => showAppToast(errorMessage(launchError)));
       }
       if (addMore) requestAnimationFrame(() => titleRef.current?.focus());
       else setOpen(false);
     } catch (submitError) {
-      setError(submitError instanceof Error ? submitError.message : String(submitError));
+      setError(errorMessage(submitError));
     } finally {
       creatingRef.current = false;
       setCreating(false);

@@ -25,6 +25,7 @@ import { BoardHealthPanel } from './BoardHealthPanel';
 import { DialogFields } from './DialogFields';
 import { projectSettingsDraft, projectSettingsEqual } from '../projectSettings';
 import { projectColor } from '../projectColor';
+import { errorMessage } from '../appError';
 
 export type GlobalSettingsSection = 'interface' | 'terminal' | 'confirmations' | 'notifications' | 'editor' | 'superthread' | 'diagnostics';
 export type SettingsPageId = `global:${GlobalSettingsSection}` | `project:${string}`;
@@ -178,7 +179,7 @@ export function SettingsDialog({ settings, projects, initialPage, onPageChange, 
       }
       return true;
     } catch (error) {
-      setPageError(error instanceof Error ? error.message : String(error));
+      setPageError(errorMessage(error));
       return false;
     } finally {
       savingRef.current = false;
@@ -213,7 +214,7 @@ export function SettingsDialog({ settings, projects, initialPage, onPageChange, 
       setDeleteConfirm(false);
     } catch (error) {
       setDeleteConfirm(false);
-      setPageError(error instanceof Error ? error.message : String(error));
+      setPageError(errorMessage(error));
     } finally {
       savingRef.current = false;
       setSaving(false);

@@ -3,6 +3,7 @@ import { deletePiSessionController, getPiSessionController, getRetainedPiSession
 import { fetchKanbanCard, recordKanbanRefinementLaunchFailure, startKanbanRefinementLaunch } from './api';
 import { cardChatPrompt, cardPaneId, cardWorkspaceId } from './cardWorkspace';
 import type { CardSnapshot, KanbanCard, KanbanCardSummary } from './types';
+import { errorMessage } from '../appError';
 
 export type PlanningLaunchDependencies = {
   latestCard: (cardId: string) => Promise<KanbanCard | null>;
@@ -109,4 +110,3 @@ function eligiblePlanningLaunch(card: KanbanCard | null, projects: Project[], st
 }
 
 export function resetPlanningLaunchesForTests() { launches.clear(); }
-function errorMessage(error: unknown) { return error instanceof Error ? error.message : String(error); }

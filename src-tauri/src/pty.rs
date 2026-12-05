@@ -39,7 +39,7 @@ pub fn spawn_pty(
     managed_service: Option<bool>,
     cols: u16,
     rows: u16,
-) -> Result<(), String> {
+) -> Result<(), crate::app_error::AppError> { crate::app_error::string_result((|| {
     let _card_resource_guard = if crate::kanban::card_terminal_owner(&terminal_id).is_some() {
         Some(
             crate::kanban::CARD_RESOURCE_START_LOCK
@@ -177,14 +177,16 @@ pub fn spawn_pty(
     });
 
     Ok(())
-}
+
+    })())
+    .map_err(crate::app_error::AppError::from) }
 
 #[tauri::command]
 pub fn write_pty(
     registry: State<'_, Mutex<PtyRegistry>>,
     terminal_id: String,
     data: Vec<u8>,
-) -> Result<(), String> {
+) -> Result<(), crate::app_error::AppError> { crate::app_error::string_result((|| {
     let mut guard = registry
         .lock()
         .map_err(|_| "PTY registry lock poisoned".to_string())?;
@@ -194,7 +196,9 @@ pub fn write_pty(
         .ok_or_else(|| "Unknown PTY terminal".to_string())?;
     handle.writer.write_all(&data).map_err(|e| e.to_string())?;
     handle.writer.flush().map_err(|e| e.to_string())
-}
+
+    })())
+    .map_err(crate::app_error::AppError::from) }
 
 #[tauri::command]
 pub fn resize_pty(
@@ -202,7 +206,7 @@ pub fn resize_pty(
     terminal_id: String,
     cols: u16,
     rows: u16,
-) -> Result<(), String> {
+) -> Result<(), crate::app_error::AppError> { crate::app_error::string_result((|| {
     let mut guard = registry
         .lock()
         .map_err(|_| "PTY registry lock poisoned".to_string())?;
@@ -219,7 +223,9 @@ pub fn resize_pty(
             pixel_height: 0,
         })
         .map_err(|e| e.to_string())
-}
+
+    })())
+    .map_err(crate::app_error::AppError::from) }
 
 #[tauri::command]
 pub fn kill_pty(
@@ -227,7 +233,7 @@ pub fn kill_pty(
     terminal_id: String,
     _expected_cwd: Option<String>,
     expected_generation: Option<String>,
-) -> Result<(), String> {
+) -> Result<(), crate::app_error::AppError> { crate::app_error::string_result((|| {
     let Some(expected_generation) = expected_generation else {
         return kill_ptys(registry.inner(), &[terminal_id]);
     };
@@ -257,7 +263,9 @@ pub fn kill_pty(
         return Err(error);
     }
     Ok(())
-}
+
+    })())
+    .map_err(crate::app_error::AppError::from) }
 
 pub(crate) fn kill_ptys_with_prefix(
     registry: &Mutex<PtyRegistry>,

@@ -53,19 +53,23 @@ pub fn load_settings() -> AppSettings {
 }
 
 #[tauri::command]
-pub fn persist_window_state(state: WindowState) -> Result<(), String> {
+pub fn persist_window_state(state: WindowState) -> Result<(), crate::app_error::AppError> { crate::app_error::string_result((|| {
     update_settings_on_disk(|settings| {
         settings.window = Some(state.clamped());
     })
-}
+
+    })())
+    .map_err(crate::app_error::AppError::from) }
 
 #[tauri::command]
-pub fn save_window_state(state: WindowState) -> Result<(), String> {
-    persist_window_state(state)
-}
+pub fn save_window_state(state: WindowState) -> Result<(), crate::app_error::AppError> { crate::app_error::string_result((|| {
+    persist_window_state(state).map_err(|error| error.message)
+
+    })())
+    .map_err(crate::app_error::AppError::from) }
 
 #[tauri::command]
-pub fn save_current_window_state(window: Window) -> Result<(), String> {
+pub fn save_current_window_state(window: Window) -> Result<(), crate::app_error::AppError> { crate::app_error::string_result((|| {
     let scale = window.scale_factor().map_err(|e| e.to_string())?;
     let size = window.outer_size().map_err(|e| e.to_string())?;
     let position = window.outer_position().map_err(|e| e.to_string())?;
@@ -75,18 +79,23 @@ pub fn save_current_window_state(window: Window) -> Result<(), String> {
         Some(((position.x as f64) / scale).round() as i32),
         Some(((position.y as f64) / scale).round() as i32),
     ))
-}
+    .map_err(|error| error.message)
+
+    })())
+    .map_err(crate::app_error::AppError::from) }
 
 #[tauri::command]
-pub fn save_app_settings(next: AppSettings) -> Result<(), String> {
+pub fn save_app_settings(next: AppSettings) -> Result<(), crate::app_error::AppError> { crate::app_error::string_result((|| {
     update_settings_on_disk(|settings| settings.apply_user_settings(next))
-}
+
+    })())
+    .map_err(crate::app_error::AppError::from) }
 
 /// Merge only the named settings keys into the latest persisted value. This is
 /// used by Settings pages and by runtime preferences so stale React snapshots
 /// cannot replace unrelated settings or window geometry.
 #[tauri::command]
-pub fn patch_app_settings(next: AppSettings, fields: Vec<String>) -> Result<AppSettings, String> {
+pub fn patch_app_settings(next: AppSettings, fields: Vec<String>) -> Result<AppSettings, crate::app_error::AppError> { crate::app_error::string_result((|| {
     let _guard = settings_file_lock()
         .lock()
         .map_err(|_| "Settings file lock poisoned".to_string())?;
@@ -94,7 +103,9 @@ pub fn patch_app_settings(next: AppSettings, fields: Vec<String>) -> Result<AppS
     settings.apply_patch(next, &fields);
     write_settings_to_disk_unlocked(&settings)?;
     Ok(settings)
-}
+
+    })())
+    .map_err(crate::app_error::AppError::from) }
 
 pub fn reset_settings_file() -> Result<(), String> {
     update_settings_on_disk(|settings| {
@@ -103,9 +114,11 @@ pub fn reset_settings_file() -> Result<(), String> {
 }
 
 #[tauri::command]
-pub fn reset_settings() -> Result<(), String> {
+pub fn reset_settings() -> Result<(), crate::app_error::AppError> { crate::app_error::string_result((|| {
     reset_settings_file()
-}
+
+    })())
+    .map_err(crate::app_error::AppError::from) }
 
 pub(crate) fn migrate_superthread_project_configuration(
     connection: &mut rusqlite::Connection,

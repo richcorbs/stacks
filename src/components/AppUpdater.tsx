@@ -8,6 +8,7 @@ import { invoke } from '@tauri-apps/api/core';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { check, type Update, type DownloadEvent } from '@tauri-apps/plugin-updater';
 import { relaunch } from '@tauri-apps/plugin-process';
+import { errorMessage } from '../appError';
 
 const RELEASES_URL = 'https://github.com/richcorbs/stacks/releases';
 const CHECK_INTERVAL_MS = 60 * 60 * 1000;
@@ -271,10 +272,6 @@ export function AppUpdater() {
       </div></Boundary>
     </section>
   </div>;
-}
-
-function errorMessage(error: unknown) {
-  return error instanceof Error ? error.message : String(error);
 }
 
 function isNewer(version: string, current: string) {

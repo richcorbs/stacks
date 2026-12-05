@@ -3,6 +3,7 @@ import { ConfirmationBoundary } from '../ConfirmationBoundary';
 import type { CleanupInventory, CleanupPreflight } from '../../kanban/types';
 import { AsyncButtonLabel } from '../AsyncButtonLabel';
 import { handleDialogShortcut } from '../dialogShortcut';
+import { errorMessage } from '../../appError';
 
 export function cleanupSelections(entries: CleanupPreflight[], overrides: ReadonlySet<string>) {
   return entries
@@ -72,7 +73,7 @@ export function CleanupPreflightDialog({ inventory, bulk = false, onCancel, onCo
         <button data-card-action="danger" className="danger primaryAction" type="button" disabled={busy || confirmable.length === 0} onClick={async () => { if (busyRef.current) return; busyRef.current = true; setBusy(true); setError(null); try { await onConfirm(confirmable); } catch (cause) { // Cleanup is revision-guarded and can be refused after the preflight was read.
             // Keep the dialog (and its evidence) open and say why, instead of
             // re-enabling the button with no explanation.
-            setError(cause instanceof Error ? cause.message : String(cause)); } finally { busyRef.current = false; setBusy(false); } }}>
+            setError(errorMessage(cause)); } finally { busyRef.current = false; setBusy(false); } }}>
           <AsyncButtonLabel idle={bulk ? `Clean up ${confirmable.length}` : 'Clean up'} busy="Cleaning up…" isBusy={busy} />
         </button>
       </div>

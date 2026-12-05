@@ -845,11 +845,12 @@ fn cleanup_orphaned_environment_in(
 }
 
 #[tauri::command]
-pub async fn kanban_board_health() -> Result<BoardHealthReport, String> {
+pub async fn kanban_board_health() -> Result<BoardHealthReport, crate::app_error::AppError> { crate::app_error::string_result(async {
     tauri::async_runtime::spawn_blocking(|| board_health_pass(true))
         .await
         .map_err(|error| format!("Board health worker failed: {error}"))?
-}
+
+    }.await) .map_err(crate::app_error::AppError::from) }
 
 #[tauri::command]
 pub async fn kanban_board_health_cleanup_environment(
@@ -858,7 +859,7 @@ pub async fn kanban_board_health_cleanup_environment(
     environment_id: String,
     expected_environment_revision: i64,
     confirmed: bool,
-) -> Result<BoardHealthReport, String> {
+) -> Result<BoardHealthReport, crate::app_error::AppError> { crate::app_error::string_result(async {
     let pty = app.state::<Mutex<PtyRegistry>>();
     if !crate::pty::card_pty_runtime_ids(pty.inner(), &card_id)?.is_empty() {
         return Err(
@@ -890,7 +891,8 @@ pub async fn kanban_board_health_cleanup_environment(
     })
     .await
     .map_err(|error| format!("Board health cleanup worker failed: {error}"))?
-}
+
+    }.await) .map_err(crate::app_error::AppError::from) }
 
 #[cfg(test)]
 mod tests {

@@ -9,6 +9,7 @@ import { CardCleanupStatus, cleanupPhaseLabel } from '../CardCleanupStatus';
 import { shouldShowEnvironmentWarning } from '../../kanban/useCardRepositoryStatus';
 import { applyKanbanCardRepair, retryKanbanProviderSync } from '../../kanban/api';
 import { ParentStateResolution } from './ParentStateResolution';
+import { errorMessage } from '../../appError';
 
 // Keep marked out of the eager board graph; the raw description is the Suspense fallback.
 const CardMarkdown = lazy(() => import('../PiMarkdown').then((module) => ({ default: module.PiMarkdown })));
@@ -64,7 +65,7 @@ export function CardOverview({
       await applyKanbanCardRepair(card.id, repairId);
       onRecheckEnvironment();
     } catch (error) {
-      setActionError(error instanceof Error ? error.message : String(error));
+      setActionError(errorMessage(error));
     } finally {
       setApplyingRepair(null);
     }
@@ -76,7 +77,7 @@ export function CardOverview({
     {card.provider === 'local' && card.status === 'needs_refinement' && !card.hierarchy_finalized && (
       <label className="kanbanParentAssignment">Parent
         <select aria-label="Parent card" value={card.parent?.id ?? ''} onChange={(event) => {
-          onUpdate(card.title, card.content, event.target.value || null).then(onCardUpdated).catch((error) => setActionError(error instanceof Error ? error.message : String(error)));
+          onUpdate(card.title, card.content, event.target.value || null).then(onCardUpdated).catch((error) => setActionError(errorMessage(error)));
         }}>
           <option value="">No parent</option>
           {candidateParents(cards, card).map((candidate) => <option value={candidate.id} key={candidate.id}>#{candidate.external_id} {candidate.title}</option>)}
@@ -152,7 +153,7 @@ export function CardOverview({
       {card.provider_sync.state !== 'running' && <button data-card-action="secondary" type="button" disabled={retryingProviderSync} onClick={async () => {
         setRetryingProviderSync(true); setActionError(null);
         try { onCardUpdated(await retryKanbanProviderSync(card.id)); }
-        catch (error) { setActionError(error instanceof Error ? error.message : String(error)); }
+        catch (error) { setActionError(errorMessage(error)); }
         finally { setRetryingProviderSync(false); }
       }}><AsyncButtonLabel idle="Retry provider sync" busy="Retrying…" isBusy={retryingProviderSync} /></button>}
     </aside>}

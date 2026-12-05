@@ -320,14 +320,15 @@ pub async fn start_pi_session(
     cwd: String,
     project_path: Option<String>,
     project_id: String,
-) -> Result<String, String> {
+) -> Result<String, crate::app_error::AppError> { crate::app_error::string_result(async {
     let app = window.app_handle().clone();
     run_pi_start_worker(move || {
         start_pi_session_operation(
             window, app.state::<Mutex<PiRpcRegistry>>(), pane_id, cwd, project_path, project_id,
         )
     }).await
-}
+
+    }.await) .map_err(crate::app_error::AppError::from) }
 
 async fn run_pi_start_worker<T: Send + 'static>(
     work: impl FnOnce() -> Result<T, String> + Send + 'static,
@@ -677,23 +678,27 @@ fn pi_launch_args<'a>(enable_mcp: bool, approved: bool, extension: &'a str, sess
 }
 
 #[tauri::command]
-pub fn pi_session_mcp_enabled(registry: State<'_, Mutex<PiRpcRegistry>>, pane_id: String) -> Result<Option<bool>, String> {
+pub fn pi_session_mcp_enabled(registry: State<'_, Mutex<PiRpcRegistry>>, pane_id: String) -> Result<Option<bool>, crate::app_error::AppError> { crate::app_error::string_result((|| {
     Ok(registry.lock().map_err(|_| "Pi session registry lock poisoned".to_string())?
         .sessions.get(&pane_id).filter(|handle| handle.alive.load(Ordering::Acquire)).map(|handle| handle.enable_mcp))
-}
+
+    })())
+    .map_err(crate::app_error::AppError::from) }
 
 #[tauri::command]
-pub fn pi_session_mcp_env_names(registry: State<'_, Mutex<PiRpcRegistry>>, pane_id: String) -> Result<Option<String>, String> {
+pub fn pi_session_mcp_env_names(registry: State<'_, Mutex<PiRpcRegistry>>, pane_id: String) -> Result<Option<String>, crate::app_error::AppError> { crate::app_error::string_result((|| {
     Ok(registry.lock().map_err(|_| "Pi session registry lock poisoned".to_string())?
         .sessions.get(&pane_id).filter(|handle| handle.alive.load(Ordering::Acquire)).map(|handle| handle.mcp_env_names.clone()))
-}
+
+    })())
+    .map_err(crate::app_error::AppError::from) }
 
 #[tauri::command]
 pub fn send_pi_rpc(
     registry: State<'_, Mutex<PiRpcRegistry>>,
     pane_id: String,
     command: Value,
-) -> Result<(), String> {
+) -> Result<(), crate::app_error::AppError> { crate::app_error::string_result((|| {
     let mut guard = registry
         .lock()
         .map_err(|_| "Pi session registry lock poisoned".to_string())?;
@@ -712,23 +717,29 @@ pub fn send_pi_rpc(
         .lock()
         .map_err(|_| "Pi stdin lock poisoned".to_string())?;
     send_json(&mut stdin, &command)
-}
+
+    })())
+    .map_err(crate::app_error::AppError::from) }
 
 #[tauri::command]
 pub fn stop_pi_session(
     registry: State<'_, Mutex<PiRpcRegistry>>,
     pane_id: String,
-) -> Result<(), String> {
+) -> Result<(), crate::app_error::AppError> { crate::app_error::string_result((|| {
     stop_pi_session_impl(registry.inner(), &pane_id)
-}
+
+    })())
+    .map_err(crate::app_error::AppError::from) }
 
 #[tauri::command]
 pub fn delete_pi_session(
     registry: State<'_, Mutex<PiRpcRegistry>>,
     pane_id: String,
-) -> Result<(), String> {
+) -> Result<(), crate::app_error::AppError> { crate::app_error::string_result((|| {
     delete_pi_session_impl(registry.inner(), &pane_id)
-}
+
+    })())
+    .map_err(crate::app_error::AppError::from) }
 
 pub(crate) fn stop_pi_session_impl(
     registry: &Mutex<PiRpcRegistry>,
@@ -987,7 +998,7 @@ fn session_dir(pane_id: &str) -> Result<PathBuf, String> {
 }
 
 #[tauri::command]
-pub fn pi_session_exists(pane_id: String) -> Result<bool, String> {
+pub fn pi_session_exists(pane_id: String) -> Result<bool, crate::app_error::AppError> { crate::app_error::string_result((|| {
     let directory = session_dir(&pane_id)?;
     if !directory.is_dir() {
         return Ok(false);
@@ -998,7 +1009,9 @@ pub fn pi_session_exists(pane_id: String) -> Result<bool, String> {
         .transpose()
         .map_err(|error| format!("Could not inspect persisted Pi conversation: {error}"))?
         .is_some())
-}
+
+    })())
+    .map_err(crate::app_error::AppError::from) }
 
 #[derive(Serialize)]
 pub struct PiMcpLocalStatus {
@@ -1007,21 +1020,23 @@ pub struct PiMcpLocalStatus {
 }
 
 #[tauri::command]
-pub fn pi_mcp_local_status(cwd: String, project_path: Option<String>) -> Result<PiMcpLocalStatus, String> {
+pub fn pi_mcp_local_status(cwd: String, project_path: Option<String>) -> Result<PiMcpLocalStatus, crate::app_error::AppError> { crate::app_error::string_result((|| {
     let cwd = canonical_project_path(&cwd)?;
     let project_path = project_path.as_deref().map(canonical_project_path).transpose()?;
     Ok(PiMcpLocalStatus {
         local_config_present: local_mcp_config_present(&cwd),
         trusted: is_project_trusted(&read_trusted_projects()?, &cwd, project_path.as_deref()),
     })
-}
+
+    })())
+    .map_err(crate::app_error::AppError::from) }
 
 fn local_mcp_config_present(cwd: &str) -> bool {
     Path::new(cwd).join(".pi/mcp.json").is_file()
 }
 
 #[tauri::command]
-pub fn pi_project_trusted(cwd: String, project_path: Option<String>) -> Result<bool, String> {
+pub fn pi_project_trusted(cwd: String, project_path: Option<String>) -> Result<bool, crate::app_error::AppError> { crate::app_error::string_result((|| {
     let cwd = canonical_project_path(&cwd)?;
     let project_path = project_path
         .as_deref()
@@ -1033,14 +1048,16 @@ pub fn pi_project_trusted(cwd: String, project_path: Option<String>) -> Result<b
         &cwd,
         project_path.as_deref(),
     ))
-}
+
+    })())
+    .map_err(crate::app_error::AppError::from) }
 
 #[tauri::command]
 pub fn set_pi_project_trusted(
     cwd: String,
     project_path: Option<String>,
     trusted: bool,
-) -> Result<(), String> {
+) -> Result<(), crate::app_error::AppError> { crate::app_error::string_result((|| {
     let cwd = canonical_project_path(&cwd)?;
     let project_path = project_path
         .as_deref()
@@ -1063,7 +1080,9 @@ pub fn set_pi_project_trusted(
     let bytes = serde_json::to_vec_pretty(&projects).map_err(|error| error.to_string())?;
     std::fs::write(&temporary, bytes).map_err(|error| error.to_string())?;
     std::fs::rename(temporary, path).map_err(|error| error.to_string())
-}
+
+    })())
+    .map_err(crate::app_error::AppError::from) }
 
 fn canonical_project_path(cwd: &str) -> Result<String, String> {
     std::fs::canonicalize(cwd)

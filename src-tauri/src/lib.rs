@@ -2,6 +2,7 @@ use std::sync::Mutex;
 use tauri::{AppHandle, Manager};
 use uuid::Uuid;
 
+mod app_error;
 mod app_events;
 mod app_idle;
 mod automation;
@@ -109,10 +110,12 @@ fn quit_app(app: AppHandle) {
 }
 
 #[tauri::command]
-fn restart_app(app: AppHandle, window: tauri::Window) -> Result<(), String> {
-    save_current_window_state(window)?;
+fn restart_app(app: AppHandle, window: tauri::Window) -> Result<(), crate::app_error::AppError> { crate::app_error::string_result((|| {
+    save_current_window_state(window).map_err(|error| error.message)?;
     app.restart()
-}
+
+    })())
+    .map_err(crate::app_error::AppError::from) }
 
 /// Everything that needs a usable database. Runs on the main thread, including when
 /// usability comes from a restored snapshot.

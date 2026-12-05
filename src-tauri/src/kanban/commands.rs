@@ -8,25 +8,31 @@ use super::{
 use crate::superthread::SuperthreadService;
 
 #[tauri::command]
-pub fn kanban_cards() -> Result<BoardSnapshot, String> {
+pub fn kanban_cards() -> Result<BoardSnapshot, crate::app_error::AppError> { crate::app_error::string_result((|| {
     kanban_cards_operation()
-}
+
+    })())
+    .map_err(crate::app_error::AppError::from) }
 
 #[tauri::command]
-pub fn kanban_card_snapshot(id: String) -> Result<CardSnapshot, String> {
+pub fn kanban_card_snapshot(id: String) -> Result<CardSnapshot, crate::app_error::AppError> { crate::app_error::string_result((|| {
     kanban_card_snapshot_operation(id)
-}
+
+    })())
+    .map_err(crate::app_error::AppError::from) }
 
 #[tauri::command]
-pub fn kanban_card_events(id: String, cursor: Option<CardEventCursor>, limit: Option<usize>) -> Result<CardEventPage, String> {
+pub fn kanban_card_events(id: String, cursor: Option<CardEventCursor>, limit: Option<usize>) -> Result<CardEventPage, crate::app_error::AppError> { crate::app_error::string_result((|| {
     with_read_connection(|connection| load_event_page(connection, &id, cursor, limit.unwrap_or(25)))
-}
+
+    })())
+    .map_err(crate::app_error::AppError::from) }
 
 #[tauri::command]
 pub async fn kanban_environment_health(
     app: tauri::AppHandle,
     card_ids: Vec<String>,
-) -> Result<Vec<CardEnvironmentHealth>, String> {
+) -> Result<Vec<CardEnvironmentHealth>, crate::app_error::AppError> { crate::app_error::string_result(async {
     use tauri::Manager;
     let pi = app.state::<Mutex<PiRpcRegistry>>();
     let live_generations = card_ids
@@ -39,7 +45,8 @@ pub async fn kanban_environment_health(
         })
         .collect();
     kanban_environment_health_operation(live_generations, card_ids).await
-}
+
+    }.await) .map_err(crate::app_error::AppError::from) }
 
 #[tauri::command]
 pub fn kanban_create_local_card(
@@ -47,9 +54,11 @@ pub fn kanban_create_local_card(
     title: String,
     content: String,
     parent_id: Option<String>,
-) -> Result<CardSnapshot, String> {
+) -> Result<CardSnapshot, crate::app_error::AppError> { crate::app_error::string_result((|| {
     kanban_create_local_card_operation(project_id, title, content, parent_id)
-}
+
+    })())
+    .map_err(crate::app_error::AppError::from) }
 
 #[tauri::command]
 pub fn kanban_update_local_card(
@@ -58,9 +67,11 @@ pub fn kanban_update_local_card(
     content: Option<String>,
     parent_id: Option<String>,
     parent_specified: Option<bool>,
-) -> Result<CardSnapshot, String> {
+) -> Result<CardSnapshot, crate::app_error::AppError> { crate::app_error::string_result((|| {
     kanban_update_local_card_operation(id, title, content, parent_id, parent_specified)
-}
+
+    })())
+    .map_err(crate::app_error::AppError::from) }
 
 #[tauri::command]
 pub fn kanban_finish_local_refinement(
@@ -68,58 +79,75 @@ pub fn kanban_finish_local_refinement(
     title: Option<String>,
     content: String,
     children: Option<Vec<ApprovedChildSpec>>,
-) -> Result<KanbanCard, String> {
+) -> Result<KanbanCard, crate::app_error::AppError> { crate::app_error::string_result((|| {
     kanban_finish_local_refinement_operation(id, title, content, children)
-}
+
+    })())
+    .map_err(crate::app_error::AppError::from) }
 
 #[tauri::command]
-pub fn kanban_skip_refinement(id: String, expected_revision: i64) -> Result<CardSnapshot, String> {
+pub fn kanban_skip_refinement(id: String, expected_revision: i64) -> Result<CardSnapshot, crate::app_error::AppError> { crate::app_error::string_result((|| {
     kanban_skip_refinement_operation(id, expected_revision)
-}
+
+    })())
+    .map_err(crate::app_error::AppError::from) }
 
 #[tauri::command]
-pub fn kanban_open_card(id: String) -> Result<String, String> {
+pub fn kanban_open_card(id: String) -> Result<String, crate::app_error::AppError> { crate::app_error::string_result((|| {
     kanban_open_card_operation(id)
-}
+
+    })())
+    .map_err(crate::app_error::AppError::from) }
 
 #[tauri::command]
-pub fn kanban_validate_project_deletion(project_id: String) -> Result<(), String> {
+pub fn kanban_validate_project_deletion(project_id: String) -> Result<(), crate::app_error::AppError> { crate::app_error::string_result((|| {
     kanban_validate_project_deletion_operation(project_id)
-}
+
+    })())
+    .map_err(crate::app_error::AppError::from) }
 
 #[tauri::command]
-pub fn kanban_delete_project_records(project_id: String) -> Result<(), String> {
+pub fn kanban_delete_project_records(project_id: String) -> Result<(), crate::app_error::AppError> { crate::app_error::string_result((|| {
     kanban_delete_project_records_operation(project_id)
-}
+
+    })())
+    .map_err(crate::app_error::AppError::from) }
 
 #[tauri::command]
-pub fn kanban_preview_done_cleanup() -> Result<DoneCleanupPreview, String> {
+pub fn kanban_preview_done_cleanup() -> Result<DoneCleanupPreview, crate::app_error::AppError> { crate::app_error::string_result((|| {
     with_read_connection(|connection| super::done_retention::preview(connection, super::health::unix_timestamp()))
-}
+
+    })())
+    .map_err(crate::app_error::AppError::from) }
 
 #[tauri::command]
 pub async fn kanban_clean_up_done_cards(
     candidates: Vec<DoneCleanupCandidate>,
     app: AppHandle,
-) -> Result<DoneCleanupResult, String> {
+) -> Result<DoneCleanupResult, crate::app_error::AppError> { crate::app_error::string_result(async {
     tauri::async_runtime::spawn_blocking(move || {
         super::done_retention::execute(candidates, app.state::<Mutex<PiRpcRegistry>>().inner(), app.state::<Mutex<PtyRegistry>>().inner(), app.state::<WorkspaceSetupState>().inner())
     }).await.map_err(|error| format!("Done cleanup worker failed: {error}"))?
-}
+
+    }.await) .map_err(crate::app_error::AppError::from) }
 
 #[tauri::command]
-pub fn kanban_delete_card(id: String) -> Result<BoardChange, String> {
+pub fn kanban_delete_card(id: String) -> Result<BoardChange, crate::app_error::AppError> { crate::app_error::string_result((|| {
     kanban_delete_card_operation(id)
-}
+
+    })())
+    .map_err(crate::app_error::AppError::from) }
 
 #[tauri::command]
 pub fn kanban_apply_workflow_action(
     id: String,
     action: WorkflowAction,
     expected_revision: i64,
-) -> Result<CardSnapshot, String> {
+) -> Result<CardSnapshot, crate::app_error::AppError> { crate::app_error::string_result((|| {
     kanban_apply_workflow_action_operation(id, action, expected_revision)
-}
+
+    })())
+    .map_err(crate::app_error::AppError::from) }
 
 #[tauri::command]
 pub fn kanban_record_agent_retry(
@@ -128,9 +156,11 @@ pub fn kanban_record_agent_retry(
     attempt: i64,
     max_attempts: i64,
     next_retry_at: Option<i64>,
-) -> Result<CardSnapshot, String> {
+) -> Result<CardSnapshot, crate::app_error::AppError> { crate::app_error::string_result((|| {
     kanban_record_agent_retry_operation(id, event_type, attempt, max_attempts, next_retry_at)
-}
+
+    })())
+    .map_err(crate::app_error::AppError::from) }
 
 #[tauri::command]
 pub fn kanban_apply_pi_lifecycle_intent(
@@ -141,7 +171,7 @@ pub fn kanban_apply_pi_lifecycle_intent(
     event_id: String,
     event_order: Option<i64>,
     failure_detail: Option<String>,
-) -> Result<CardSnapshot, String> {
+) -> Result<CardSnapshot, crate::app_error::AppError> { crate::app_error::string_result((|| {
     kanban_apply_pi_lifecycle_intent_operation(
         id,
         thread,
@@ -151,16 +181,20 @@ pub fn kanban_apply_pi_lifecycle_intent(
         event_order,
         failure_detail,
     )
-}
+
+    })())
+    .map_err(crate::app_error::AppError::from) }
 
 #[tauri::command]
 pub fn kanban_start_refinement_launch(
     id: String,
     expected_workflow_revision: i64,
     expected_project_id: String,
-) -> Result<CardSnapshot, String> {
+) -> Result<CardSnapshot, crate::app_error::AppError> { crate::app_error::string_result((|| {
     kanban_start_refinement_launch_operation(id, expected_workflow_revision, expected_project_id)
-}
+
+    })())
+    .map_err(crate::app_error::AppError::from) }
 
 #[tauri::command]
 pub fn kanban_record_refinement_launch_failure(
@@ -168,14 +202,16 @@ pub fn kanban_record_refinement_launch_failure(
     expected_workflow_revision: i64,
     expected_project_id: String,
     error_detail: String,
-) -> Result<CardSnapshot, String> {
+) -> Result<CardSnapshot, crate::app_error::AppError> { crate::app_error::string_result((|| {
     kanban_record_refinement_launch_failure_operation(
         id,
         expected_workflow_revision,
         expected_project_id,
         error_detail,
     )
-}
+
+    })())
+    .map_err(crate::app_error::AppError::from) }
 
 #[tauri::command]
 pub fn kanban_record_agent_launch_failure(
@@ -183,14 +219,16 @@ pub fn kanban_record_agent_launch_failure(
     expected_workflow_revision: i64,
     expected_project_id: String,
     error_detail: String,
-) -> Result<CardSnapshot, String> {
+) -> Result<CardSnapshot, crate::app_error::AppError> { crate::app_error::string_result((|| {
     kanban_record_agent_launch_failure_operation(
         id,
         expected_workflow_revision,
         expected_project_id,
         error_detail,
     )
-}
+
+    })())
+    .map_err(crate::app_error::AppError::from) }
 
 #[tauri::command]
 pub fn kanban_status_metadata() -> Vec<workflow::StatusMetadata> {
@@ -204,7 +242,7 @@ pub fn kanban_close_card(
     pi_registry: State<'_, Mutex<PiRpcRegistry>>,
     pty_registry: State<'_, Mutex<PtyRegistry>>,
     service: State<'_, SuperthreadService>,
-) -> Result<CardRuntimeCleanupResult, String> {
+) -> Result<CardRuntimeCleanupResult, crate::app_error::AppError> { crate::app_error::string_result((|| {
     let result =
         kanban_close_card_operation(id.clone(), expected_revision, pi_registry, pty_registry);
     let service = service.inner().clone();
@@ -212,30 +250,38 @@ pub fn kanban_close_card(
         let _ = run_pending_once(service, Some(&id));
     });
     result
-}
+
+    })())
+    .map_err(crate::app_error::AppError::from) }
 
 #[tauri::command]
 pub fn kanban_retry_runtime_cleanup(
     id: String,
     pi_registry: State<'_, Mutex<PiRpcRegistry>>,
     pty_registry: State<'_, Mutex<PtyRegistry>>,
-) -> Result<CardRuntimeCleanupResult, String> {
+) -> Result<CardRuntimeCleanupResult, crate::app_error::AppError> { crate::app_error::string_result((|| {
     kanban_retry_runtime_cleanup_operation(id, pi_registry, pty_registry)
-}
+
+    })())
+    .map_err(crate::app_error::AppError::from) }
 
 #[tauri::command]
 pub fn kanban_reorder_cards(
     status: CardStatus,
     expected_card_ids: Vec<String>,
     card_ids: Vec<String>,
-) -> Result<BoardChange, String> {
+) -> Result<BoardChange, crate::app_error::AppError> { crate::app_error::string_result((|| {
     kanban_reorder_cards_operation(status, expected_card_ids, card_ids)
-}
+
+    })())
+    .map_err(crate::app_error::AppError::from) }
 
 #[tauri::command]
-pub fn kanban_set_project(id: String, project_id: String) -> Result<CardSnapshot, String> {
+pub fn kanban_set_project(id: String, project_id: String) -> Result<CardSnapshot, crate::app_error::AppError> { crate::app_error::string_result((|| {
     kanban_set_project_operation(id, project_id)
-}
+
+    })())
+    .map_err(crate::app_error::AppError::from) }
 
 #[tauri::command]
 pub async fn kanban_start_environment(
@@ -246,7 +292,7 @@ pub async fn kanban_start_environment(
     setup_command: String,
     custom_command: bool,
     explicit_retry: Option<bool>,
-) -> Result<KanbanCard, String> {
+) -> Result<KanbanCard, crate::app_error::AppError> { crate::app_error::string_result(async {
     let card_id = id.clone();
     let result = kanban_start_environment_operation(
         state,
@@ -264,20 +310,24 @@ pub async fn kanban_start_environment(
                 .await;
     }
     result
-}
+
+    }.await) .map_err(crate::app_error::AppError::from) }
 
 #[tauri::command]
-pub async fn kanban_cleanup_environment_creation(id: String) -> Result<KanbanCard, String> {
+pub async fn kanban_cleanup_environment_creation(id: String) -> Result<KanbanCard, crate::app_error::AppError> { crate::app_error::string_result(async {
     kanban_cleanup_environment_creation_operation(id).await
-}
+
+    }.await) .map_err(crate::app_error::AppError::from) }
 
 #[tauri::command]
 pub fn kanban_environment_start_preflight(
     id: String,
     expected_workflow_revision: i64,
-) -> Result<EnvironmentStartPreflight, String> {
+) -> Result<EnvironmentStartPreflight, crate::app_error::AppError> { crate::app_error::string_result((|| {
     kanban_environment_start_preflight_operation(id, expected_workflow_revision)
-}
+
+    })())
+    .map_err(crate::app_error::AppError::from) }
 
 #[tauri::command]
 pub fn kanban_save_environment_layout(
@@ -286,7 +336,7 @@ pub fn kanban_save_environment_layout(
     focused_pane_id: Option<String>,
     panes: Vec<CardPane>,
     expected_layout_revision: i64,
-) -> Result<KanbanCard, String> {
+) -> Result<KanbanCard, crate::app_error::AppError> { crate::app_error::string_result((|| {
     kanban_save_environment_layout_operation(
         id,
         split_layout,
@@ -294,23 +344,27 @@ pub fn kanban_save_environment_layout(
         panes,
         expected_layout_revision,
     )
-}
+
+    })())
+    .map_err(crate::app_error::AppError::from) }
 
 #[tauri::command]
 pub fn kanban_set_merge_target(
     id: String,
     target_checkout_path: String,
     expected_environment_revision: i64,
-) -> Result<KanbanCard, String> {
+) -> Result<KanbanCard, crate::app_error::AppError> { crate::app_error::string_result((|| {
     kanban_set_merge_target_operation(id, target_checkout_path, expected_environment_revision)
-}
+
+    })())
+    .map_err(crate::app_error::AppError::from) }
 
 #[tauri::command]
 pub async fn kanban_approve_and_commit(
     id: String,
     expected_workflow_revision: i64,
     expected_environment_revision: i64,
-) -> Result<WorkflowOperationResult, String> {
+) -> Result<WorkflowOperationResult, crate::app_error::AppError> { crate::app_error::string_result(async {
     crate::failure::classify_command(
         "approve_and_commit",
         kanban_approve_and_commit_operation(
@@ -320,30 +374,37 @@ pub async fn kanban_approve_and_commit(
         )
         .await,
     )
-}
+
+    }.await) .map_err(crate::app_error::AppError::from) }
 
 #[tauri::command]
-pub async fn kanban_scripted_push(id: String) -> Result<ScriptedDeliveryResult, String> {
+pub async fn kanban_scripted_push(id: String) -> Result<ScriptedDeliveryResult, crate::app_error::AppError> { crate::app_error::string_result(async {
     scripted_delivery::push(id).await
-}
+
+    }.await) .map_err(crate::app_error::AppError::from) }
 
 #[tauri::command]
 pub async fn kanban_scripted_deploy(
     id: String,
     rerun_uncertain: Option<bool>,
-) -> Result<ScriptedDeliveryResult, String> {
+) -> Result<ScriptedDeliveryResult, crate::app_error::AppError> { crate::app_error::string_result(async {
     scripted_delivery::deploy(id, rerun_uncertain.unwrap_or(false)).await
-}
+
+    }.await) .map_err(crate::app_error::AppError::from) }
 
 #[tauri::command]
-pub fn kanban_cancel_scripted_deployment(id: String) -> Result<(), String> {
+pub fn kanban_cancel_scripted_deployment(id: String) -> Result<(), crate::app_error::AppError> { crate::app_error::string_result((|| {
     scripted_delivery::cancel(id)
-}
+
+    })())
+    .map_err(crate::app_error::AppError::from) }
 
 #[tauri::command]
-pub fn kanban_confirm_scripted_deployed(id: String) -> Result<ScriptedDeliveryResult, String> {
+pub fn kanban_confirm_scripted_deployed(id: String) -> Result<ScriptedDeliveryResult, crate::app_error::AppError> { crate::app_error::string_result((|| {
     scripted_delivery::confirm(id)
-}
+
+    })())
+    .map_err(crate::app_error::AppError::from) }
 
 #[tauri::command]
 pub async fn kanban_merge_card(
@@ -351,7 +412,7 @@ pub async fn kanban_merge_card(
     id: String,
     expected_workflow_revision: i64,
     expected_environment_revision: i64,
-) -> Result<WorkflowOperationResult, String> {
+) -> Result<WorkflowOperationResult, crate::app_error::AppError> { crate::app_error::string_result(async {
     let card_id = id.clone();
     let result = kanban_merge_card_operation(
         id,
@@ -366,47 +427,53 @@ pub async fn kanban_merge_card(
                 .await;
     }
     result
-}
+
+    }.await) .map_err(crate::app_error::AppError::from) }
 
 #[tauri::command]
 pub async fn kanban_prepare_target_merge(
     id: String,
     expected_workflow_revision: i64,
     expected_environment_revision: i64,
-) -> Result<TargetMergePrepareResult, String> {
+) -> Result<TargetMergePrepareResult, crate::app_error::AppError> { crate::app_error::string_result(async {
     kanban_prepare_target_merge_operation(
         id,
         expected_workflow_revision,
         expected_environment_revision,
     )
     .await
-}
+
+    }.await) .map_err(crate::app_error::AppError::from) }
 
 #[tauri::command]
 pub async fn kanban_finalize_target_merge(
     id: String,
     operation_id: String,
-) -> Result<WorkflowOperationResult, String> {
+) -> Result<WorkflowOperationResult, crate::app_error::AppError> { crate::app_error::string_result(async {
     kanban_finalize_target_merge_operation(id, operation_id).await
-}
+
+    }.await) .map_err(crate::app_error::AppError::from) }
 
 #[tauri::command]
 pub async fn kanban_abort_target_merge(
     id: String,
     operation_id: String,
-) -> Result<KanbanCard, String> {
+) -> Result<KanbanCard, crate::app_error::AppError> { crate::app_error::string_result(async {
     kanban_abort_target_merge_operation(id, operation_id).await
-}
+
+    }.await) .map_err(crate::app_error::AppError::from) }
 
 #[tauri::command]
-pub async fn kanban_cleanup_preflight(app: AppHandle, id: String) -> Result<CleanupPreflight, String> {
+pub async fn kanban_cleanup_preflight(app: AppHandle, id: String) -> Result<CleanupPreflight, crate::app_error::AppError> { crate::app_error::string_result(async {
     kanban_cleanup_preflight_operation(app, id).await
-}
+
+    }.await) .map_err(crate::app_error::AppError::from) }
 
 #[tauri::command]
-pub async fn kanban_cleanup_inventory(app: AppHandle, project_id: Option<String>) -> Result<CleanupInventory, String> {
+pub async fn kanban_cleanup_inventory(app: AppHandle, project_id: Option<String>) -> Result<CleanupInventory, crate::app_error::AppError> { crate::app_error::string_result(async {
     kanban_cleanup_inventory_operation(app, project_id).await
-}
+
+    }.await) .map_err(crate::app_error::AppError::from) }
 
 #[tauri::command]
 pub async fn kanban_cleanup_environment(
@@ -420,7 +487,7 @@ pub async fn kanban_cleanup_environment(
     expected_primary_checkout: Option<String>,
     expected_target_branch: Option<String>,
     cleanup_anyway: bool,
-) -> Result<KanbanCard, String> {
+) -> Result<KanbanCard, crate::app_error::AppError> { crate::app_error::string_result(async {
     crate::failure::classify_command(
         "cleanup_environment",
         kanban_cleanup_environment_operation(
@@ -437,34 +504,37 @@ pub async fn kanban_cleanup_environment(
         )
         .await,
     )
-}
+
+    }.await) .map_err(crate::app_error::AppError::from) }
 
 #[tauri::command]
 pub async fn kanban_refresh_pull_request(
     id: String,
-) -> Result<KanbanPullRequestRefreshResult, String> {
+) -> Result<KanbanPullRequestRefreshResult, crate::app_error::AppError> { crate::app_error::string_result(async {
     crate::failure::classify_command("refresh_pull_request", kanban_refresh_pull_request_operation(id).await)
-}
+
+    }.await) .map_err(crate::app_error::AppError::from) }
 
 #[tauri::command]
 pub async fn kanban_create_pull_request(
     id: String,
     expected_workflow_revision: i64,
     feature_environment: bool,
-) -> Result<KanbanCard, String> {
+) -> Result<KanbanCard, crate::app_error::AppError> { crate::app_error::string_result(async {
     crate::failure::classify_command(
         "create_pull_request",
         kanban_create_pull_request_operation(id, expected_workflow_revision, feature_environment)
             .await,
     )
-}
+
+    }.await) .map_err(crate::app_error::AppError::from) }
 
 #[tauri::command]
 pub async fn kanban_merge_pull_request(
     service: State<'_, SuperthreadService>,
     id: String,
     expected_workflow_revision: i64,
-) -> Result<KanbanCard, String> {
+) -> Result<KanbanCard, crate::app_error::AppError> { crate::app_error::string_result(async {
     let card_id = id.clone();
     let result = kanban_merge_pull_request_operation(id, expected_workflow_revision).await;
     if result.is_ok() {
@@ -474,32 +544,35 @@ pub async fn kanban_merge_pull_request(
                 .await;
     }
     result
-}
+
+    }.await) .map_err(crate::app_error::AppError::from) }
 
 #[tauri::command]
 pub async fn kanban_sync_superthread_cards(
     service: State<'_, SuperthreadService>,
     owner_project_id: String,
     snapshot: SuperthreadSyncSnapshot,
-) -> Result<BoardChange, String> {
+) -> Result<BoardChange, crate::app_error::AppError> { crate::app_error::string_result(async {
     let result = kanban_sync_superthread_cards_operation(owner_project_id, snapshot)?;
     let provider = service.inner().clone();
     let _ = tauri::async_runtime::spawn_blocking(move || run_pending_once(provider, None)).await;
     Ok(result)
-}
+
+    }.await) .map_err(crate::app_error::AppError::from) }
 
 #[tauri::command]
 pub async fn kanban_retry_provider_sync(
     service: State<'_, SuperthreadService>,
     id: String,
-) -> Result<CardSnapshot, String> {
+) -> Result<CardSnapshot, crate::app_error::AppError> { crate::app_error::string_result(async {
     let provider = service.inner().clone();
     let card_id = id.clone();
     tauri::async_runtime::spawn_blocking(move || run_pending_once(provider, Some(&card_id)))
         .await
         .map_err(|error| format!("Provider synchronization worker failed: {error}"))??;
     fresh_card_snapshot(&id)
-}
+
+    }.await) .map_err(crate::app_error::AppError::from) }
 
 /// One click for every automatic repair, and the explicit instruction for every
 /// repair that needs a human. The response is the gate's new verdict, so the banner
@@ -510,7 +583,7 @@ pub async fn kanban_apply_card_repair(
     service: State<'_, SuperthreadService>,
     card_id: String,
     repair_id: String,
-) -> Result<CardEnvironmentHealth, String> {
+) -> Result<CardEnvironmentHealth, crate::app_error::AppError> { crate::app_error::string_result(async {
     let id = super::gate::RepairId::from_str(&repair_id)
         .ok_or_else(|| format!("Unknown card repair {repair_id:?}"))?;
     if id == super::gate::RepairId::RetryProviderSync {
@@ -536,4 +609,5 @@ pub async fn kanban_apply_card_repair(
     .await
     .map_err(|error| format!("Card repair worker failed: {error}"))??;
     Ok(verdict.issues(&card_id))
-}
+
+    }.await) .map_err(crate::app_error::AppError::from) }

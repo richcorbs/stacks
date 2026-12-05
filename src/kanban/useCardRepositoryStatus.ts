@@ -2,6 +2,7 @@ import type { GitInfo } from '../types';
 // Generated from the Rust blocker table: a renamed code cannot silently disarm this check.
 import { KANBAN_BLOCKER_CODE } from './workflowContract.generated';
 import type { CardEnvironmentHealth, EnvironmentHealthStep, KanbanCard } from './types';
+import { errorMessage } from '../appError';
 
 export type CardRepositoryStatus = {
   git: GitInfo | null;
@@ -12,7 +13,7 @@ export function healthCheckFailure(card: Pick<KanbanCard, 'id' | 'status'>, erro
   const step: EnvironmentHealthStep = card.status === 'needs_human' ? 'approval'
     : card.status === 'approved' ? 'merge'
       : card.status === 'done' ? 'cleanup' : 'work';
-  const detail = error instanceof Error ? error.message : String(error);
+  const detail = errorMessage(error);
   return {
     card_id: card.id,
     issues: [{

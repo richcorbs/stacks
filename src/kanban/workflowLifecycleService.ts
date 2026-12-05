@@ -1,6 +1,7 @@
 import type { PiRpcEnvelope } from '../pi/types';
 import type { PiUiRequestWorkflowHandler } from '../pi/uiRequestWorkflow';
 import type { CardSnapshot, KanbanCardSummary, PiLifecycleIntent } from './types';
+import { errorMessage } from '../appError';
 
 type CardThread = 'planning' | 'work';
 export type LifecycleSession = { lifecycleGeneration(): string | null; stopRefinement(): Promise<void> };
@@ -209,4 +210,3 @@ export function failedTurnDetail(message: unknown): string | null {
   return content || `Provider turn failed (${typeof value.usage?.totalTokens === 'number' ? value.usage.totalTokens : 0} tokens)`;
 }
 
-function errorMessage(error: unknown) { return error instanceof Error ? error.message : String(error); }

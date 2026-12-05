@@ -6,6 +6,7 @@ import { fetchKanbanCard } from './api';
 import { cardPaneId, cardWorkspaceId, type CardChatThread } from './cardWorkspace';
 import type { KanbanCardSummary, KanbanStatus } from './types';
 import { launchWorkAgent } from './workAgentLauncher';
+import { errorMessage } from '../appError';
 
 export type LaunchRecoveryItem = {
   cardId: string;
@@ -120,4 +121,3 @@ export function resetLaunchCardRecoveryForTests() {
   launchRecovery = null;
 }
 
-function errorMessage(error: unknown) { return error instanceof Error ? error.message : String(error); }

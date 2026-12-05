@@ -34,6 +34,7 @@ import { useBoardPrMerge } from '../../kanban/useBoardPrMerge';
 import { BoardPrMergeDialog } from './BoardPrMergeDialog';
 import { CardDetailLoadingShell } from './CardDetailLoadingShell';
 import { useAgentRetryScheduler } from '../../kanban/useAgentRetryScheduler';
+import { errorMessage } from '../../appError';
 
 export function KanbanBoardView({ board, boardShortcutBlocked, superthreadEnabled, projects, projectsHydrated, selectedProjectId, onSelectProject, backlogCollapsed, onBacklogCollapsedChange, attentionCollapsed, onAttentionCollapsedChange, progressCollapsed, onProgressCollapsedChange, doneCollapsed, onDoneCollapsedChange, terminalFontSize, terminalFontFamily, terminalScrollback, copyOnSelect, onAddProject, onCleanupCard, onStartWork, onPaletteCardsChange }: KanbanBoardProps & { board: KanbanBoardModel }) {
   const loading = useLoadingCoordinator();
@@ -336,7 +337,7 @@ export function KanbanBoardView({ board, boardShortcutBlocked, superthreadEnable
     },
     failure: (error: unknown, _kind: DetailRequestKind, cardId: string) => {
       if (!canProjectSelectedDetail(selectedCardIdRef.current, cardId, selectedDetailRef.current)) return;
-      const next = { cardId, message: error instanceof Error ? error.message : String(error) };
+      const next = { cardId, message: errorMessage(error) };
       if (selectedDetailRef.current) setDetailRefreshError(next);
       else setDetailLoadError(next);
     },

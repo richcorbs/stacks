@@ -18,13 +18,14 @@ pub async fn discover_pi_paths(
     root: String,
     query: String,
     limit: Option<usize>,
-) -> Result<Vec<PiPathSuggestion>, String> {
+) -> Result<Vec<PiPathSuggestion>, crate::app_error::AppError> { crate::app_error::string_result(async {
     tauri::async_runtime::spawn_blocking(move || {
         discover(&root, &query, limit.unwrap_or(DEFAULT_LIMIT))
     })
     .await
     .map_err(|error| format!("Path discovery task failed: {error}"))?
-}
+
+    }.await) .map_err(crate::app_error::AppError::from) }
 
 fn discover(root: &str, query: &str, limit: usize) -> Result<Vec<PiPathSuggestion>, String> {
     let canonical_root = std::fs::canonicalize(root)

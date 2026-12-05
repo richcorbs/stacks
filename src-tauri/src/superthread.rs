@@ -181,7 +181,7 @@ pub struct SuperthreadConnectionResult {
 pub async fn superthread_test_connection(
     service: State<'_, SuperthreadService>,
     api_token_env_var: String,
-) -> Result<SuperthreadConnectionResult, String> {
+) -> Result<SuperthreadConnectionResult, crate::app_error::AppError> { crate::app_error::string_result(async {
     let service = service.inner().clone();
     run_blocking(move || {
         service.configure_token_env(&api_token_env_var)?;
@@ -194,14 +194,15 @@ pub async fn superthread_test_connection(
         let spaces = run_st_json(&cli, &["spaces", "list"], Some(&token))?;
         Ok(SuperthreadConnectionResult { workspace_id: auth.workspace_id, workspace_name: auth.workspace_name, workspace_slug: auth.workspace_slug, spaces })
     }).await
-}
+
+    }.await) .map_err(crate::app_error::AppError::from) }
 
 #[tauri::command]
 pub async fn superthread_boards_for_space(
     service: State<'_, SuperthreadService>,
     space_id: String,
     api_token_env_var: String,
-) -> Result<Vec<SuperthreadBoard>, String> {
+) -> Result<Vec<SuperthreadBoard>, crate::app_error::AppError> { crate::app_error::string_result(async {
     let service = service.inner().clone();
     run_blocking(move || {
         service.configure_token_env(&api_token_env_var)?;
@@ -211,7 +212,8 @@ pub async fn superthread_boards_for_space(
         let boards: Vec<BoardSummary> = run_st_json(&cli, &["boards", "list", "--space", space_id.trim()], Some(&token))?;
         Ok(boards.into_iter().map(|board| SuperthreadBoard { id: board.id, title: board.title }).collect())
     }).await
-}
+
+    }.await) .map_err(crate::app_error::AppError::from) }
 
 #[tauri::command]
 pub async fn superthread_boards(
@@ -219,7 +221,7 @@ pub async fn superthread_boards(
     spaces: Vec<String>,
     refresh: bool,
     api_token_env_var: String,
-) -> Result<SuperthreadBoardsResponse, String> {
+) -> Result<SuperthreadBoardsResponse, crate::app_error::AppError> { crate::app_error::string_result(async {
     let service = service.inner().clone();
     run_blocking(move || {
         service.configure_token_env(&api_token_env_var)?;
@@ -229,21 +231,23 @@ pub async fn superthread_boards(
         service.boards(&spaces)
     })
     .await
-}
+
+    }.await) .map_err(crate::app_error::AppError::from) }
 
 #[tauri::command]
 pub async fn superthread_board_lists(
     service: State<'_, SuperthreadService>,
     board_id: String,
     api_token_env_var: String,
-) -> Result<Vec<SuperthreadList>, String> {
+) -> Result<Vec<SuperthreadList>, crate::app_error::AppError> { crate::app_error::string_result(async {
     let service = service.inner().clone();
     run_blocking(move || {
         service.configure_token_env(&api_token_env_var)?;
         service.board_lists(&board_id)
     })
     .await
-}
+
+    }.await) .map_err(crate::app_error::AppError::from) }
 
 #[tauri::command]
 pub async fn superthread_board_cards(
@@ -251,14 +255,15 @@ pub async fn superthread_board_cards(
     board_id: String,
     workspace_slug: Option<String>,
     api_token_env_var: String,
-) -> Result<Vec<SuperthreadCard>, String> {
+) -> Result<Vec<SuperthreadCard>, crate::app_error::AppError> { crate::app_error::string_result(async {
     let service = service.inner().clone();
     run_blocking(move || {
         service.configure_token_env(&api_token_env_var)?;
         service.board_cards(&board_id, workspace_slug.as_deref())
     })
     .await
-}
+
+    }.await) .map_err(crate::app_error::AppError::from) }
 
 #[tauri::command]
 pub async fn superthread_card(
@@ -266,14 +271,15 @@ pub async fn superthread_card(
     card_id: String,
     workspace_slug: Option<String>,
     api_token_env_var: String,
-) -> Result<SuperthreadCard, String> {
+) -> Result<SuperthreadCard, crate::app_error::AppError> { crate::app_error::string_result(async {
     let service = service.inner().clone();
     run_blocking(move || {
         service.configure_token_env(&api_token_env_var)?;
         service.card(&card_id, workspace_slug.as_deref())
     })
     .await
-}
+
+    }.await) .map_err(crate::app_error::AppError::from) }
 
 #[derive(Debug, Clone, Deserialize)]
 pub struct SuperthreadMappingDraft {
@@ -313,10 +319,11 @@ pub struct ColumnMapping {
 pub async fn superthread_test_mapping(
     service: State<'_, SuperthreadService>,
     configuration: SuperthreadMappingDraft,
-) -> Result<SuperthreadMappingTestResult, String> {
+) -> Result<SuperthreadMappingTestResult, crate::app_error::AppError> { crate::app_error::string_result(async {
     let service = service.inner().clone();
     run_blocking(move || service.test_mapping(&configuration)).await
-}
+
+    }.await) .map_err(crate::app_error::AppError::from) }
 
 #[tauri::command]
 pub async fn superthread_create_card(
@@ -327,7 +334,7 @@ pub async fn superthread_create_card(
     content: String,
     workspace_slug: Option<String>,
     api_token_env_var: String,
-) -> Result<SuperthreadCard, String> {
+) -> Result<SuperthreadCard, crate::app_error::AppError> { crate::app_error::string_result(async {
     let service = service.inner().clone();
     run_blocking(move || {
         service.configure_token_env(&api_token_env_var)?;
@@ -340,7 +347,8 @@ pub async fn superthread_create_card(
         )
     })
     .await
-}
+
+    }.await) .map_err(crate::app_error::AppError::from) }
 
 async fn run_blocking<T: Send + 'static>(
     work: impl FnOnce() -> Result<T, String> + Send + 'static,

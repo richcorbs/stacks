@@ -3,6 +3,7 @@ import { showAppToast } from './applicationEvents';
 import { normalizeClipboardText } from './clipboard';
 import { bracketedPastePayload, sendTerminalInput } from './terminalInput';
 import { focusTerminalSession } from './terminalSessionManager';
+import { errorMessage } from './appError';
 
 export const CODE_PASTE_TIMEOUT_MS = 10_000;
 
@@ -42,7 +43,7 @@ export async function pasteCodeIntoTarget(code: string, options: PasteCodeOption
     await writeText(snippet);
   } catch (error) {
     // The paste can still land in the shell; report the clipboard failure and continue.
-    showAppToast(`Could not copy to clipboard: ${error instanceof Error ? error.message : String(error)}`);
+    showAppToast(`Could not copy to clipboard: ${errorMessage(error)}`);
   }
   if (!await options.switchToTerminal()) {
     showAppToast('Could not paste into terminal: the Terminal tab is unavailable');

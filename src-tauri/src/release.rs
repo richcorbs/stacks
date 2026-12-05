@@ -138,9 +138,11 @@ fn version_command(command: &str, version: &str, root: &str) -> Result<String, S
     ))
 }
 #[tauri::command]
-pub fn release_setup(project_id: String) -> Result<ReleaseSetup, String> {
+pub fn release_setup(project_id: String) -> Result<ReleaseSetup, crate::app_error::AppError> { crate::app_error::string_result((|| {
     load(&project_id).map(|(setup, _)| setup)
-}
+
+    })())
+    .map_err(crate::app_error::AppError::from) }
 #[tauri::command]
 pub fn release_command(
     project_id: String,
@@ -148,7 +150,7 @@ pub fn release_command(
     expected_cwd: String,
     expected_terminal_id: String,
     action: Option<ReleaseAction>,
-) -> Result<String, String> {
+) -> Result<String, crate::app_error::AppError> { crate::app_error::string_result((|| {
     let (setup, config) = load(&project_id)?;
     if setup.cwd != expected_cwd || setup.terminal_id != expected_terminal_id {
         return Err(
@@ -161,7 +163,9 @@ pub fn release_command(
         &version,
         &setup.cwd,
     )
-}
+
+    })())
+    .map_err(crate::app_error::AppError::from) }
 fn action_version_command(
     config: &ReleaseConfig,
     action: ReleaseAction,
@@ -183,7 +187,7 @@ fn action_version_command(
 pub async fn release_state(
     project_id: String,
     version: String,
-) -> Result<Option<ReleaseState>, String> {
+) -> Result<Option<ReleaseState>, crate::app_error::AppError> { crate::app_error::string_result(async {
     tauri::async_runtime::spawn_blocking(move || {
         let (setup, config) = load(&project_id)?;
         let Some(command) = config.state_command.filter(|c| !c.trim().is_empty()) else {
@@ -207,13 +211,15 @@ pub async fn release_state(
     })
     .await
     .map_err(|e| e.to_string())?
-}
+
+    }.await) .map_err(crate::app_error::AppError::from) }
 #[tauri::command]
-pub async fn release_latest(project_id: String) -> Result<String, String> {
+pub async fn release_latest(project_id: String) -> Result<String, crate::app_error::AppError> { crate::app_error::string_result(async {
     tauri::async_runtime::spawn_blocking(move || latest(&project_id))
         .await
         .map_err(|e| e.to_string())?
-}
+
+    }.await) .map_err(crate::app_error::AppError::from) }
 fn latest(project_id: &str) -> Result<String, String> {
     let (setup, config) = load(project_id)?;
     let command = config

@@ -623,7 +623,7 @@ pub async fn kanban_repair_parent_state(
     app: AppHandle, service: State<'_, SuperthreadService>, id: String,
     expected_workflow_revision: i64, expected_record_revision: i64, expected_board_revision: i64,
     confirmed: bool,
-) -> Result<ParentStatePreflight, String> {
+) -> Result<ParentStatePreflight, crate::app_error::AppError> { crate::app_error::string_result(async {
     let provider = service.inner().clone();
     tauri::async_runtime::spawn_blocking(move || {
         let pty = app.state::<Mutex<PtyRegistry>>();
@@ -631,14 +631,15 @@ pub async fn kanban_repair_parent_state(
         repair_parent_state(&id, &provider, pty.inner(), pi.inner(),
             expected_workflow_revision, expected_record_revision, expected_board_revision, confirmed)
     }).await.map_err(|error| format!("Parent repair worker failed: {error}"))?
-}
+
+    }.await) .map_err(crate::app_error::AppError::from) }
 
 #[tauri::command]
 pub async fn kanban_parent_state_preflight(
     app: AppHandle,
     service: State<'_, SuperthreadService>,
     id: String,
-) -> Result<ParentStatePreflight, String> {
+) -> Result<ParentStatePreflight, crate::app_error::AppError> { crate::app_error::string_result(async {
     let provider = service.inner().clone();
     tauri::async_runtime::spawn_blocking(move || {
         let pty = app.state::<Mutex<PtyRegistry>>();
@@ -647,7 +648,8 @@ pub async fn kanban_parent_state_preflight(
     })
     .await
     .map_err(|error| format!("Parent preflight worker failed: {error}"))?
-}
+
+    }.await) .map_err(crate::app_error::AppError::from) }
 
 #[cfg(test)]
 mod tests {

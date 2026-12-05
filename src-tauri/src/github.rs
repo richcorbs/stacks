@@ -68,34 +68,37 @@ pub struct GithubActionRunsResponse {
 }
 
 #[tauri::command]
-pub async fn github_pull_requests(path: String) -> Result<GithubPullRequestsResponse, String> {
+pub async fn github_pull_requests(path: String) -> Result<GithubPullRequestsResponse, crate::app_error::AppError> { crate::app_error::string_result(async {
     tauri::async_runtime::spawn_blocking(move || load_pull_requests(&path))
         .await
         .map_err(|error| format!("GitHub worker failed: {error}"))?
-}
+
+    }.await) .map_err(crate::app_error::AppError::from) }
 
 #[tauri::command]
 pub async fn github_current_pull_request(
     path: String,
-) -> Result<Option<GithubCurrentPullRequest>, String> {
+) -> Result<Option<GithubCurrentPullRequest>, crate::app_error::AppError> { crate::app_error::string_result(async {
     tauri::async_runtime::spawn_blocking(move || current_pull_request_for_path(&path))
         .await
         .map_err(|error| format!("GitHub worker failed: {error}"))?
-}
+
+    }.await) .map_err(crate::app_error::AppError::from) }
 
 #[tauri::command]
-pub async fn github_action_runs(path: String) -> Result<GithubActionRunsResponse, String> {
+pub async fn github_action_runs(path: String) -> Result<GithubActionRunsResponse, crate::app_error::AppError> { crate::app_error::string_result(async {
     tauri::async_runtime::spawn_blocking(move || load_action_runs(&path))
         .await
         .map_err(|error| format!("GitHub worker failed: {error}"))?
-}
+
+    }.await) .map_err(crate::app_error::AppError::from) }
 
 #[tauri::command]
 pub async fn github_merge_pull_request(
     repository: String,
     number: u64,
     strategy: String,
-) -> Result<(), String> {
+) -> Result<(), crate::app_error::AppError> { crate::app_error::string_result(async {
     tauri::async_runtime::spawn_blocking(move || {
         validate_repository(&repository)?;
         let strategy = match strategy.as_str() {
@@ -130,7 +133,8 @@ pub async fn github_merge_pull_request(
     })
     .await
     .map_err(|error| format!("GitHub worker failed: {error}"))?
-}
+
+    }.await) .map_err(crate::app_error::AppError::from) }
 
 pub fn current_pull_request_for_path(
     path: &str,

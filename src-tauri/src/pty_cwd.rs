@@ -70,7 +70,7 @@ impl PtyProcessRegistry for PtyRegistry {
 pub fn pty_cwd(
     registry: State<'_, Mutex<PtyRegistry>>,
     terminal_id: String,
-) -> Result<Option<String>, String> {
+) -> Result<Option<String>, crate::app_error::AppError> { crate::app_error::string_result((|| {
     let pid = {
         let guard = registry
             .lock()
@@ -96,4 +96,6 @@ pub fn pty_cwd(
         }
     }
     Ok(None)
-}
+
+    })())
+    .map_err(crate::app_error::AppError::from) }

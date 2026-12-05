@@ -1,5 +1,6 @@
 import type { Project } from '../types';
 import type { BoardChange, CardSnapshot, KanbanCardDetail, KanbanCardSummary, KanbanSyncCard, SuperthreadIntegration, SuperthreadSnapshot } from './types';
+import { errorMessage } from '../appError';
 
 export type KanbanCrudDependencies = {
   createLocal: (projectId: string, title: string, content: string, parentId?: string | null) => Promise<KanbanCardDetail>;
@@ -116,4 +117,3 @@ function partialSuperthreadSnapshot(cards: KanbanSyncCard[]): SuperthreadSnapsho
   return { cards, parent_hydrations: [], successful_scope_ids: [], successful_board_ids: [], failed_scopes: [], warnings: [], complete: false };
 }
 
-function errorMessage(error: unknown) { return error instanceof Error ? error.message : String(error); }

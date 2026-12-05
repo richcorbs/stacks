@@ -103,7 +103,8 @@ fn handle_connection(mut stream: UnixStream, app: AppHandle, _state: AutomationS
                 client_request.content,
                 client_request.parent_id,
                 client_request.parent_specified,
-            )?;
+            )
+            .map_err(|error| error.message)?;
             return Ok(AutomationResponse::success("Updated the local card"));
         }
         if client_request.action == "finishLocalCardRefinement" {
@@ -118,7 +119,8 @@ fn handle_connection(mut stream: UnixStream, app: AppHandle, _state: AutomationS
                 client_request.title,
                 content,
                 client_request.children,
-            )?;
+            )
+            .map_err(|error| error.message)?;
             return Ok(AutomationResponse::success(
                 "Saved the final brief and finished refinement",
             ));

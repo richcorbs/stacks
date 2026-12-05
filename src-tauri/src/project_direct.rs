@@ -76,7 +76,7 @@ fn load(connection: &Connection, project_id: &str) -> Result<Option<ProjectDirec
 }
 
 #[tauri::command]
-pub fn project_direct_load_or_create(project_id: String) -> Result<ProjectDirectWork, String> {
+pub fn project_direct_load_or_create(project_id: String) -> Result<ProjectDirectWork, crate::app_error::AppError> { crate::app_error::string_result((|| {
     kanban::with_write_connection(|connection| {
         if !project_exists(connection, &project_id)? {
             return Err("The Project Workspace project was not found".into());
@@ -99,7 +99,9 @@ pub fn project_direct_load_or_create(project_id: String) -> Result<ProjectDirect
         load(connection, &project_id)?
             .ok_or_else(|| "Could not initialize Project Workspace".into())
     })
-}
+
+    })())
+    .map_err(crate::app_error::AppError::from) }
 
 #[tauri::command]
 pub fn project_direct_save_layout(
@@ -108,7 +110,7 @@ pub fn project_direct_save_layout(
     focused_pane_id: Option<String>,
     pane_ids: Vec<String>,
     expected_revision: i64,
-) -> Result<ProjectDirectWork, String> {
+) -> Result<ProjectDirectWork, crate::app_error::AppError> { crate::app_error::string_result((|| {
     kanban::with_write_connection(|connection| {
         let transaction = connection.savepoint().map_err(db_error)?;
         let changed = transaction.execute(
@@ -133,14 +135,16 @@ pub fn project_direct_save_layout(
         transaction.commit().map_err(db_error)?;
         load(connection, &project_id)?.ok_or_else(|| "Project Workspace was not found".into())
     })
-}
+
+    })())
+    .map_err(crate::app_error::AppError::from) }
 
 #[tauri::command]
 pub fn project_direct_delete(
     project_id: String,
     pi_registry: State<'_, Mutex<PiRpcRegistry>>,
     pty_registry: State<'_, Mutex<PtyRegistry>>,
-) -> Result<Vec<String>, String> {
+) -> Result<Vec<String>, crate::app_error::AppError> { crate::app_error::string_result((|| {
     let pane_ids = kanban::with_write_connection(|connection| {
         let mut ids = load(connection, &project_id)?
             .map(|state| state.pane_ids)
@@ -159,7 +163,9 @@ pub fn project_direct_delete(
     )?;
     kanban::with_write_connection(|connection| delete_persistence(connection, &project_id))?;
     Ok(pane_ids.into_iter().chain(live_pane_ids).collect())
-}
+
+    })())
+    .map_err(crate::app_error::AppError::from) }
 
 fn delete_persistence(connection: &Connection, project_id: &str) -> Result<(), String> {
     connection

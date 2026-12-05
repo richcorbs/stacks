@@ -94,9 +94,10 @@ fn parse_git_status(text: &str) -> (u32, u32, u32) {
 }
 
 #[tauri::command]
-pub async fn git_info(path: String) -> Result<Option<GitInfo>, String> {
+pub async fn git_info(path: String) -> Result<Option<GitInfo>, crate::app_error::AppError> { crate::app_error::string_result(async {
     read_git_info(path, "git".into()).await
-}
+
+    }.await) .map_err(crate::app_error::AppError::from) }
 
 async fn read_git_info(path: String, executable: String) -> Result<Option<GitInfo>, String> {
     // Keep the entire subprocess sequence off both the IPC thread and async executor.
@@ -282,11 +283,12 @@ fn load_git_change_summary(path: &str, target_branch: &str) -> Result<GitChangeS
 pub async fn git_change_summary(
     path: String,
     target_branch: String,
-) -> Result<GitChangeSummary, String> {
+) -> Result<GitChangeSummary, crate::app_error::AppError> { crate::app_error::string_result(async {
     tauri::async_runtime::spawn_blocking(move || load_git_change_summary(&path, &target_branch))
         .await
         .map_err(|error| format!("Git summary worker failed: {error}"))?
-}
+
+    }.await) .map_err(crate::app_error::AppError::from) }
 
 fn repository_root(path: &str) -> Result<String, String> {
     let output = Command::new("git")
@@ -368,20 +370,21 @@ fn remove_registered_worktree(repository_path: &str, worktree_path: &str) -> Res
 pub async fn remove_git_worktree(
     repository_path: String,
     worktree_path: String,
-) -> Result<(), String> {
+) -> Result<(), crate::app_error::AppError> { crate::app_error::string_result(async {
     tauri::async_runtime::spawn_blocking(move || {
         remove_registered_worktree(&repository_path, &worktree_path)
     })
     .await
     .map_err(|error| format!("Git worktree worker failed: {error}"))?
-}
+
+    }.await) .map_err(crate::app_error::AppError::from) }
 
 #[tauri::command]
 pub async fn cleanup_git_worktree(
     repository_path: String,
     worktree_path: String,
     branch: String,
-) -> Result<(), String> {
+) -> Result<(), crate::app_error::AppError> { crate::app_error::string_result(async {
     tauri::async_runtime::spawn_blocking(move || {
         let branch = branch.trim();
         if worktree_path.trim().is_empty() || repository_path.trim().is_empty() {
@@ -436,7 +439,8 @@ pub async fn cleanup_git_worktree(
     })
     .await
     .map_err(|error| format!("Git cleanup worker failed: {error}"))?
-}
+
+    }.await) .map_err(crate::app_error::AppError::from) }
 
 fn safe_relative_path(path: &str) -> Result<(), String> {
     if path.is_empty()
@@ -672,11 +676,12 @@ fn snapshot_diff_files(root: &str, base: &str) -> Result<Vec<GitDiffFile>, Strin
 pub async fn git_diff_files(
     path: String,
     comparison_target: String,
-) -> Result<GitDiffFilesResponse, String> {
+) -> Result<GitDiffFilesResponse, crate::app_error::AppError> { crate::app_error::string_result(async {
     tauri::async_runtime::spawn_blocking(move || load_git_diff_files(&path, &comparison_target))
         .await
         .map_err(|error| format!("Git diff worker failed: {error}"))?
-}
+
+    }.await) .map_err(crate::app_error::AppError::from) }
 
 fn load_git_diff_files(
     path: &str,
@@ -694,13 +699,14 @@ pub async fn git_file_diff(
     path: String,
     file: String,
     comparison_target: String,
-) -> Result<GitFileDiff, String> {
+) -> Result<GitFileDiff, crate::app_error::AppError> { crate::app_error::string_result(async {
     tauri::async_runtime::spawn_blocking(move || {
         load_git_file_diff(&path, &file, &comparison_target)
     })
     .await
     .map_err(|error| format!("Git diff worker failed: {error}"))?
-}
+
+    }.await) .map_err(crate::app_error::AppError::from) }
 
 fn load_git_file_diff(
     path: &str,

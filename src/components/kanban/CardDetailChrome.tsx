@@ -11,6 +11,7 @@ import { CardGitSummary, hasGitChangeSummary } from '../CardGitSummary';
 import { CardPullRequestLink } from '../CardPullRequestLink';
 import { CardEnvironmentBranch } from '../CardEnvironmentBranch';
 import { CardHierarchyBadges } from './CardHierarchyBadges';
+import { errorMessage } from '../../appError';
 
 export function CardDetailHeader({ card, project, projects, statusLabel, gitChangeSummary, editable, editing, draftTitle, titleInputRef, onDraftTitleChange, onBeginEditing, onRequestClose, onAssignProject, onActionError, onNavigateParent, onRefreshGit }: {
   card: KanbanCard;
@@ -42,7 +43,7 @@ export function CardDetailHeader({ card, project, projects, statusLabel, gitChan
         <div className="kanbanDetailHeaderMetaLeft">
           <ExternalLink className="kanbanDetailNumber" href={card.card_url || undefined}>#{card.external_id}</ExternalLink>
           <CardProjectAssignment card={card} project={project ?? null} projects={projects} onChange={(nextProjectId) => {
-            onAssignProject(nextProjectId).catch((error) => onActionError(error instanceof Error ? error.message : String(error)));
+            onAssignProject(nextProjectId).catch((error) => onActionError(errorMessage(error)));
           }} />
           <span className="kanbanCardStatus">{statusLabel}</span>
           {editable && !editing && <button data-card-action="tertiary" className="kanbanCardEditButton" type="button" aria-label="Edit card" title="Edit card (E)" onClick={onBeginEditing}><span aria-hidden="true" /></button>}

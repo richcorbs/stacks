@@ -11,6 +11,7 @@ import {
 } from './api';
 import { KanbanController, matchesRefreshSnapshot } from './kanbanController';
 import type { BoardChange, KanbanCard, KanbanCardSummary, SuperthreadIntegration } from './types';
+import { errorMessage } from '../appError';
 
 /** React is only responsible for controller lifetime and external-store projection. */
 export function useKanbanBoard(provider: SuperthreadIntegration | SuperthreadIntegration[] | null) {
@@ -90,7 +91,7 @@ type KanbanLoadOptions = {
 export async function performKanbanLoad({ initial, fetchCards, setCards, setError, setLoading, setInitialLoadComplete }: KanbanLoadOptions) {
   if (initial) setLoading(true);
   try { setCards(await fetchCards()); setError(null); }
-  catch (error) { setError(error instanceof Error ? error.message : String(error)); }
+  catch (error) { setError(errorMessage(error)); }
   finally { if (initial) { setLoading(false); setInitialLoadComplete(true); } }
 }
 export async function recoverKanbanReorderCards<T>(error: unknown, fetchCards: () => Promise<T>): Promise<T | null> {

@@ -5,6 +5,7 @@ import type { TerminalSession } from '../types';
 import { disposeTerminalSession, getTerminalSession, registerOneTimeStartupCommand } from '../terminalSessionManager';
 import type { WorkspaceShellController, WorkspaceShellServicePane } from '../workspaceShellController';
 import type { TerminalServiceControls } from '../components/TerminalControls';
+import { errorMessage } from '../appError';
 
 export type ServicePaneMode = 'server' | 'console';
 export type ServicePaneConfig = WorkspaceShellServicePane;
@@ -184,7 +185,7 @@ export function useServicePanes({ controller, configs }: {
       controller.startServicePane(config);
       setModeState(mode, identity, { error: null, mounted: true, running: false, starting: true });
     } catch (error) {
-      setModeState(mode, identity, { error: error instanceof Error ? error.message : String(error), mounted: false, starting: false });
+      setModeState(mode, identity, { error: errorMessage(error), mounted: false, starting: false });
       throw error;
     } finally {
       pendingActionsRef.current.delete(mode);
@@ -202,7 +203,7 @@ export function useServicePanes({ controller, configs }: {
     try {
       await stopServicePaneProcess(config);
     } catch (error) {
-      setModeState(mode, identity, { error: error instanceof Error ? error.message : String(error) });
+      setModeState(mode, identity, { error: errorMessage(error) });
       throw error;
     } finally {
       pendingActionsRef.current.delete(mode);

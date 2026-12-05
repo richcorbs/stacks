@@ -3,6 +3,7 @@ import type React from 'react';
 import type { DialogState } from '../types';
 import { fetchSuperthreadBoards, fetchSuperthreadBoardsForSpace, fetchSuperthreadLists, testSuperthreadConnection, testSuperthreadMapping } from '../superthread/api';
 import type { SuperthreadBoard, SuperthreadList, SuperthreadSpace } from '../superthread/types';
+import { errorMessage } from '../appError';
 
 export const SUPERTHREAD_MAPPING_VALIDATED_MESSAGE = 'Configuration validated. Save to activate Superthread synchronization.';
 export const SUPERTHREAD_INCOMING_COLUMNS_HELP = 'accepted sources for Stacks workflows';
@@ -49,7 +50,7 @@ export function SuperthreadMappingFields({ dialog, setDialog }: {
       setDialog({ ...dialog, superthreadWorkspaceId: result.workspace_id, superthreadWorkspaceName: result.workspace_name,
         superthreadSpaceId: undefined, superthreadSpaceName: undefined, superthreadBoardId: undefined, superthreadBoardName: undefined });
       setMessage('Connection authenticated. Select one space and board.');
-    } catch (error) { setMessage(error instanceof Error ? error.message : String(error)); }
+    } catch (error) { setMessage(errorMessage(error)); }
     finally { setState('idle'); }
   }
 
@@ -66,7 +67,7 @@ export function SuperthreadMappingFields({ dialog, setDialog }: {
         superthreadBoardName: result.board_name, superthreadIncomingColumns: result.incoming_columns,
         superthreadInProgressColumnName: result.in_progress_column_name, superthreadDoneColumnName: result.done_column_name });
       setMessage(SUPERTHREAD_MAPPING_VALIDATED_MESSAGE);
-    } catch (error) { setMessage(error instanceof Error ? error.message : String(error)); }
+    } catch (error) { setMessage(errorMessage(error)); }
     finally { setState('idle'); }
   }
 
