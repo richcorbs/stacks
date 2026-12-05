@@ -14,8 +14,16 @@ function options(overrides: Partial<CommandPaletteItemOptions> = {}): CommandPal
 describe('command palette items', () => {
   it('contains only board/project commands without a card terminal', () => {
     expect(buildCommandPaletteItems(options()).map((item) => item.id)).toEqual([
-      'clean-up-done-cards', 'new-card', 'direct-project-work', 'add-project-note', 'release-project', 'new-project', 'edit-project', 'delete-project', 'settings', 'restart-stacks', 'check-for-updates',
+      'clean-up-done-cards', 'new-card', 'direct-project-work', 'add-project-note', 'release-project', 'copy-diagnostics', 'new-project', 'edit-project', 'delete-project', 'settings', 'restart-stacks', 'check-for-updates',
     ]);
+  });
+
+  it('copies the recent log so a report can carry evidence', () => {
+    const onCopyDiagnostics = vi.fn();
+    const item = buildCommandPaletteItems(options({ onCopyDiagnostics })).find((candidate) => candidate.id === 'copy-diagnostics');
+    expect(item).toMatchObject({ title: 'Copy diagnostics' });
+    item?.action();
+    expect(onCopyDiagnostics).toHaveBeenCalledOnce();
   });
 
   it('offers a Check for updates command that forwards to the manual update check', () => {

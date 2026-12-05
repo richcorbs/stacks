@@ -15,6 +15,7 @@ export type CommandPaletteItemOptions = {
   onOpenSettings: () => void;
   onRestartApp: () => void;
   onCheckForUpdates: () => void;
+  onCopyDiagnostics?: () => void;
   onOpenDirectoryInEditor: (path: string) => void;
   onRunOneTimeCommand: () => void;
   onNewCard: (project: Project | null) => void;
@@ -37,6 +38,7 @@ export function buildCommandPaletteItems(options: CommandPaletteItemOptions): Pa
     { id: 'direct-project-work', title: 'Open Project Workspace', subtitle: project ? `Work in ${project.name}` : 'Choose a project', keywords: 'project workspace primary checkout agent terminal diff', action: () => options.onDirectProjectWork(project) },
     { id: 'add-project-note', title: 'Add project note', subtitle: project ? `Choose a project (${project.name} selected)` : 'Choose a project', keywords: 'add write project note notes scratch pad', action: () => options.onAddProjectNote(project) },
     { id: 'release-project', title: 'Open Release', subtitle: project?.releases_enabled ? `Release ${project.name}` : 'Choose a release-enabled project', keywords: 'release deploy pipeline publish', action: () => options.onRelease?.(project?.releases_enabled ? project : null) },
+    { id: 'copy-diagnostics', title: 'Copy diagnostics', subtitle: 'Recent app log, for a bug report', keywords: 'diagnostics log logs debug report copy support', action: () => options.onCopyDiagnostics?.() },
     { id: 'new-project', title: 'New project', subtitle: 'Add a project directory', keywords: 'add open folder project', action: options.onNewProject },
     { id: 'edit-project', title: 'Edit project', subtitle: project?.name ?? 'Select a project first', keywords: 'rename path directory project', action: () => { if (project) options.onEditProject(project); } },
     { id: 'delete-project', title: 'Delete project', subtitle: project?.name ?? 'Select a project first', keywords: 'remove delete project directory', danger: true, action: () => { if (project) options.onDeleteProject(project.id); } },

@@ -32,6 +32,8 @@ import { flushAllProjectNotes } from '../projectNotes';
 import { useActivityNotifications } from './useActivityNotifications';
 import type { GlobalTerminalCommand } from '../globalTerminalState';
 import type { AppEventMap, EventBroker } from '../applicationEvents';
+import { showAppToast } from '../applicationEvents';
+import { writeText } from '@tauri-apps/plugin-clipboard-manager';
 import type { GlobalSettingsSection, SettingsPageId } from '../components/SettingsDialog';
 import { presentedToast, useLoadingSnapshot, type LoadingCoordinator } from '../loadingState';
 import { errorMessage } from '../appError';
@@ -287,6 +289,23 @@ export function useAppRootModel(events: EventBroker<AppEventMap>, loading: Loadi
     }
   }
 
+  // The log is the evidence for everything that fails quietly. One action puts it on the
+  // clipboard so a report carries it instead of a description of it.
+  const copyDiagnostics = useCallback(async () => {
+    try {
+      const lines = await invoke<string[]>('diagnostics_tail', { lines: 300 });
+      const text = lines.join('\n').trim();
+      if (!text) {
+        showAppToast('No diagnostics have been written yet');
+        return;
+      }
+      await writeText(text);
+      showAppToast(`Copied ${lines.length} log lines`, 2200);
+    } catch (error) {
+      showAppToast(`Could not read diagnostics: ${errorMessage(error)}`, 4000);
+    }
+  }, []);
+
   const selectedProject = selectedKanbanProject(store.projects, appSettings.kanban_project_id);
   const workspaceDirectory = workspaceEditorDirectory(paletteCards?.openWorkspace, store.projects);
   const paletteItems = useMemo(() => buildCommandPaletteItems({
@@ -295,6 +314,7 @@ export function useAppRootModel(events: EventBroker<AppEventMap>, loading: Loadi
     onDeleteProject: setConfirmDeleteProjectId, onOpenSettings: () => setSettingsOpen(true),
     onRestartApp: () => { void invoke('restart_app'); },
     onCheckForUpdates: () => events.publish('check-for-updates', undefined),
+    onCopyDiagnostics: () => { void copyDiagnostics(); },
     onCleanUpDoneCards: () => { void cleanUpDone(); },
     onOpenDirectoryInEditor: (path) => { void invoke('open_path_in_editor', { path, editor: appSettings.editor_app }); },
     onRunOneTimeCommand: () => setOneTimeCommandOpen(true),
