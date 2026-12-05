@@ -1,4 +1,6 @@
 import type { GitInfo } from '../types';
+// Generated from the Rust blocker table: a renamed code cannot silently disarm this check.
+import { KANBAN_BLOCKER_CODE } from './workflowContract.generated';
 import type { CardEnvironmentHealth, EnvironmentHealthStep, KanbanCard } from './types';
 
 export type CardRepositoryStatus = {
@@ -21,10 +23,10 @@ export function healthCheckFailure(card: Pick<KanbanCard, 'id' | 'status'>, erro
   };
 }
 
-const REPAIRABLE_ON_FINALIZED = new Set([
-  'parent_state_inconsistent',
-  'finalized_parent_without_children',
-  'stale_parent_child_count',
+const REPAIRABLE_ON_FINALIZED = new Set<string>([
+  KANBAN_BLOCKER_CODE.parent_state_inconsistent,
+  KANBAN_BLOCKER_CODE.finalized_parent_without_children,
+  KANBAN_BLOCKER_CODE.stale_parent_child_count,
 ]);
 
 export function shouldShowEnvironmentWarning(

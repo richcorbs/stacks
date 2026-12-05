@@ -710,6 +710,17 @@ pub(crate) fn render_frontend_contract() -> String {
     for action in WORKFLOW_ACTIONS {
         text.push_str(&format!("  '{}',\n", action.as_str()));
     }
+    text.push_str("] as const;\n\n");
+    // The banner and the repair buttons branch on these, so they are generated too: a
+    // renamed code fails `cargo test` instead of silently disarming a frontend check.
+    text.push_str("export const KANBAN_BLOCKER_CODE = {\n");
+    for code in super::gate::BlockerCode::ALL {
+        text.push_str(&format!("  {}: '{}',\n", code.as_str(), code.as_str()));
+    }
+    text.push_str("} as const;\n\nexport const KANBAN_REPAIR_IDS = [\n");
+    for repair in super::gate::RepairId::ALL {
+        text.push_str(&format!("  '{}',\n", repair.as_str()));
+    }
     text.push_str("] as const;\n");
     text
 }
