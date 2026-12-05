@@ -118,3 +118,56 @@ fn the_slow_call_list_still_matches_the_codebase() {
         );
     }
 }
+
+/// The boundary is only typed while every command returns `AppError`. One new
+/// `Result<T, String>` command would put the class back to "not available" for that
+/// surface, and nothing else would notice.
+#[test]
+fn every_command_returns_app_error() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+    let mut offenders = Vec::new();
+    let mut commands = 0;
+    for path in walk(&root) {
+        let text = std::fs::read_to_string(&path).unwrap_or_default();
+        if !text.contains("#[tauri::command]") {
+            continue;
+        }
+        let mut search = 0;
+        while let Some(found) = text[search..].find("#[tauri::command]") {
+            let start = search + found;
+            let Some(brace) = text[start..].find('{').map(|offset| start + offset) else { break };
+            let signature = &text[start..brace];
+            if signature.contains("Result<") {
+                commands += 1;
+                if signature.contains(", String>") {
+                    offenders.push(format!(
+                        "{}:{}",
+                        path.file_name().and_then(|value| value.to_str()).unwrap_or_default(),
+                        text[..start].matches('\n').count() + 1
+                    ));
+                }
+            }
+            search = brace;
+        }
+    }
+    assert!(commands > 100, "the scan found only {commands} commands");
+    assert!(
+        offenders.is_empty(),
+        "these commands still return a bare String; use crate::app_error::AppError:\n{}",
+        offenders.join("\n")
+    );
+}
+
+fn walk(directory: &Path) -> Vec<PathBuf> {
+    let mut files = Vec::new();
+    let Ok(entries) = std::fs::read_dir(directory) else { return files };
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if path.is_dir() {
+            files.extend(walk(&path));
+        } else if path.extension().and_then(|value| value.to_str()) == Some("rs") {
+            files.push(path);
+        }
+    }
+    files
+}
