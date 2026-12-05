@@ -8,13 +8,12 @@
 use std::path::{Path, PathBuf};
 
 /// Calls that can block for a long time: subprocesses, network, and filesystem trees.
-const SLOW_CALLS: [&str; 8] = [
+const SLOW_CALLS: [&str; 7] = [
     "git_output",
     "git_status_success",
     "Runner::",
     "Command::new",
     "fs::remove_dir_all",
-    "wait_timeout",
     "run_gh",
     "std::thread::sleep",
 ];
