@@ -182,8 +182,8 @@ impl Runner {
             Ok(Some(status)) => status,
             Ok(None) => {
                 // The deadline is the whole point: kill the tree, then report the wait.
-                let _ = child.kill();
-                let _ = child.wait();
+                crate::degrade::incidental("kill a child process", child.kill());
+                crate::degrade::incidental("wait for an exiting child", child.wait());
                 tracing::warn!(%program, %args, deadline = ?self.deadline, "Process timed out and was killed");
                 return Err(ProcessError::Timeout {
                     program,
@@ -192,8 +192,8 @@ impl Runner {
                 });
             }
             Err(source) => {
-                let _ = child.kill();
-                let _ = child.wait();
+                crate::degrade::incidental("kill a child process", child.kill());
+                crate::degrade::incidental("wait for an exiting child", child.wait());
                 return Err(ProcessError::Spawn {
                     program,
                     source,
@@ -203,10 +203,10 @@ impl Runner {
         let mut stdout = String::new();
         let mut stderr = String::new();
         if let Some(mut pipe) = child.stdout.take() {
-            let _ = pipe.read_to_string(&mut stdout);
+            crate::degrade::incidental("drain a command pipe", pipe.read_to_string(&mut stdout));
         }
         if let Some(mut pipe) = child.stderr.take() {
-            let _ = pipe.read_to_string(&mut stderr);
+            crate::degrade::incidental("drain a command pipe", pipe.read_to_string(&mut stderr));
         }
         let output = ProcessOutput {
             status: status.code(),

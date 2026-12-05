@@ -42,7 +42,7 @@ pub(crate) fn rotate_if_needed(path: &std::path::Path, max: u64) -> io::Result<b
         "{}.1",
         path.extension().and_then(|value| value.to_str()).unwrap_or("log")
     ));
-    let _ = fs::remove_file(&rotated);
+    crate::degrade::incidental("remove a temporary file", fs::remove_file(&rotated));
     fs::rename(path, rotated)?;
     Ok(true)
 }

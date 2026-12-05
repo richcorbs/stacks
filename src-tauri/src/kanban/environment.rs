@@ -624,7 +624,7 @@ pub(in crate::kanban) fn setup_process_alive(result_path: &str) -> bool {
         .status()
         .is_ok_and(|status| status.success());
     if !alive {
-        let _ = fs::remove_file(pid_path);
+        crate::degrade::incidental("remove a temporary file", fs::remove_file(pid_path));
     }
     alive
 }
@@ -894,7 +894,7 @@ pub(in crate::kanban) fn run_environment_creation(
         op.expected_workflow_revision,
     ) {
         Ok(card) => {
-            let _ = fs::remove_file(&op.result_path);
+            crate::degrade::incidental("remove a temporary file", fs::remove_file(&op.result_path));
             Ok(card)
         }
         Err(error) => {

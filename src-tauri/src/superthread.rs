@@ -944,9 +944,13 @@ fn run_process(
         Ok(Some(status)) => status,
         Ok(None) => {
             terminate_process_group(&mut child);
-            let _ = child.wait();
-            let _ = stdout_reader.join();
-            let _ = stderr_reader.join();
+            crate::degrade::incidental("wait for an exiting child", child.wait());
+            if stdout_reader.join().is_err() {
+                tracing::warn!("stdout reader thread panicked");
+            }
+            if stderr_reader.join().is_err() {
+                tracing::warn!("stderr reader thread panicked");
+            }
             return Err(format!(
                 "{} timed out after {} seconds",
                 program.display(),
@@ -955,9 +959,13 @@ fn run_process(
         }
         Err(error) => {
             terminate_process_group(&mut child);
-            let _ = child.wait();
-            let _ = stdout_reader.join();
-            let _ = stderr_reader.join();
+            crate::degrade::incidental("wait for an exiting child", child.wait());
+            if stdout_reader.join().is_err() {
+                tracing::warn!("stdout reader thread panicked");
+            }
+            if stderr_reader.join().is_err() {
+                tracing::warn!("stderr reader thread panicked");
+            }
             return Err(format!("Could not wait for {}: {error}", program.display()));
         }
     };

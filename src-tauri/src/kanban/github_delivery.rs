@@ -386,7 +386,7 @@ pub(in crate::kanban) async fn kanban_create_pull_request_operation(
             let git_dir = git_output(&source_path, &["rev-parse", "--git-dir"])?;
             let metadata_path = { let path = PathBuf::from(git_dir); if path.is_absolute() { path } else { Path::new(&source_path).join(path) }.join("stacks-pr-metadata.json") };
             let metadata = fs::read_to_string(&metadata_path).ok().and_then(|text| serde_json::from_str::<PrMetadata>(&text).ok());
-            let _ = fs::remove_file(metadata_path);
+            crate::degrade::incidental("remove a temporary file", fs::remove_file(metadata_path));
             let pr_title = pull_request_title(
                 &metadata.as_ref().map(|m| m.title.trim().to_string()).filter(|v| !v.is_empty()).unwrap_or(title),
                 feature_environment,

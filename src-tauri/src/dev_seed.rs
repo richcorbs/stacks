@@ -81,7 +81,7 @@ pub fn seed_development_data(production: &Path, development: &Path) -> Result<()
     })();
 
     if staged.exists() {
-        let _ = fs::remove_dir_all(&staged);
+        crate::degrade::incidental("remove a temporary directory", fs::remove_dir_all(&staged));
     }
     result
 }
@@ -299,7 +299,7 @@ fn atomic_replace_directory(staged: &Path, destination: &Path) -> Result<(), Str
     atomic_exchange(staged, destination)?;
     // The exchange is the commit point. A cleanup problem must not turn a
     // completed atomic replacement into a reported seed failure.
-    let _ = fs::remove_dir_all(staged);
+    crate::degrade::incidental("remove a temporary directory", fs::remove_dir_all(staged));
     Ok(())
 }
 
@@ -503,7 +503,7 @@ mod tests {
         assert!(!startup_card_recovery_allowed_in(&development));
         assert!(!development.join("old-data").exists());
         drop(live_production_connection);
-        let _ = fs::remove_dir_all(root);
+        crate::degrade::incidental("remove a temporary directory", fs::remove_dir_all(root));
     }
 
     #[test]
@@ -520,6 +520,6 @@ mod tests {
             fs::read_to_string(development.join("keep")).unwrap(),
             "previous"
         );
-        let _ = fs::remove_dir_all(root);
+        crate::degrade::incidental("remove a temporary directory", fs::remove_dir_all(root));
     }
 }

@@ -107,7 +107,7 @@ fn run_workspace_setup_inner(
     std::fs::create_dir_all(&result_path).map_err(|error| error.to_string())?;
     result_path.push(format!("{}.cwd", uuid::Uuid::new_v4()));
     let result = run_workspace_setup_durable(command, cwd, cancelled, &result_path);
-    let _ = std::fs::remove_file(&result_path);
+    crate::degrade::incidental("remove a temporary file", std::fs::remove_file(&result_path));
     result
 }
 
@@ -134,7 +134,7 @@ fn run_workspace_setup_with_shell(
     if let Some(parent) = result_path.parent() {
         std::fs::create_dir_all(parent).map_err(|error| error.to_string())?;
     }
-    let _ = std::fs::remove_file(result_path);
+    crate::degrade::incidental("remove a temporary file", std::fs::remove_file(result_path));
 
     let script = r#"
 # An interactive shell with job control gives every command its own process
@@ -175,7 +175,7 @@ exit "$__stacks_status"
     struct PidFile(std::path::PathBuf);
     impl Drop for PidFile {
         fn drop(&mut self) {
-            let _ = std::fs::remove_file(&self.0);
+            crate::degrade::incidental("remove a temporary file", std::fs::remove_file(&self.0));
         }
     }
     let _pid_file = PidFile(pid_path);
@@ -185,7 +185,7 @@ exit "$__stacks_status"
         (Some(stdout), Some(stderr)) => (stdout, stderr),
         _ => {
             process_group::terminate(&mut child, Duration::from_millis(500));
-            let _ = std::fs::remove_file(&result_path);
+            crate::degrade::incidental("remove a temporary file", std::fs::remove_file(&result_path));
             return Err("Could not read workspace setup output".to_string());
         }
     };

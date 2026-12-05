@@ -420,9 +420,13 @@ pub(crate) fn run_gh(current_dir: Option<&Path>, args: &[&str]) -> Result<String
         Ok(Some(status)) => status,
         Ok(None) => {
             terminate_process_group(&mut child);
-            let _ = child.wait();
-            let _ = stdout_reader.join();
-            let _ = stderr_reader.join();
+            crate::degrade::incidental("wait for an exiting child", child.wait());
+            if stdout_reader.join().is_err() {
+                tracing::warn!("stdout reader thread panicked");
+            }
+            if stderr_reader.join().is_err() {
+                tracing::warn!("stderr reader thread panicked");
+            }
             return Err(format!(
                 "GitHub CLI timed out after {} seconds",
                 GITHUB_COMMAND_TIMEOUT.as_secs()
@@ -468,7 +472,7 @@ fn terminate_process_group(child: &mut std::process::Child) {
     unsafe {
         libc::kill(-(child.id() as i32), libc::SIGKILL);
     }
-    let _ = child.kill();
+    crate::degrade::incidental("kill a child process", child.kill());
 }
 
 fn find_gh() -> Option<PathBuf> {

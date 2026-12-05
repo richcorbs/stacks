@@ -156,7 +156,7 @@ mod tests {
     }
     impl Drop for Fixture {
         fn drop(&mut self) {
-            let _ = fs::remove_dir_all(&self.0);
+            crate::degrade::incidental("remove a temporary directory", fs::remove_dir_all(&self.0));
         }
     }
 

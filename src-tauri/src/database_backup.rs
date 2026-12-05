@@ -266,7 +266,7 @@ fn write_snapshot(database: &Path, backups: &Path, prefix: &str) -> Result<PathB
         Ok(destination)
     })();
     if result.is_err() {
-        let _ = fs::remove_file(&temporary);
+        crate::degrade::incidental("remove a temporary file", fs::remove_file(&temporary));
     }
     result
 }
@@ -421,7 +421,7 @@ fn restore_snapshot_in(root: &Path, snapshot: &Path) -> Result<(), String> {
         Ok(())
     })();
     if result.is_err() {
-        let _ = fs::remove_file(&staging);
+        crate::degrade::incidental("remove a temporary file", fs::remove_file(&staging));
     }
     result
 }

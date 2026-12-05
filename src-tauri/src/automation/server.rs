@@ -37,7 +37,7 @@ pub fn start_server(app: AppHandle, state: AutomationState) -> Result<(), String
     let listener = UnixListener::bind(&path)
         .map_err(|err| format!("failed to bind automation socket {}: {err}", path.display()))?;
     if let Err(err) = std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600)) {
-        let _ = std::fs::remove_file(&path);
+        crate::degrade::incidental("remove a temporary file", std::fs::remove_file(&path));
         return Err(format!("failed to secure automation socket: {err}"));
     }
     state.mark_socket_owned();

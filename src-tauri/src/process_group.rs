@@ -61,6 +61,6 @@ pub fn terminate(child: &mut Child, grace: Duration) {
         }
     }
     #[cfg(not(unix))]
-    let _ = child.kill();
-    let _ = child.wait();
+    crate::degrade::incidental("kill a child process", child.kill());
+    crate::degrade::incidental("wait for an exiting child", child.wait());
 }

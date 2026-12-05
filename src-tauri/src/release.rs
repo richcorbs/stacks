@@ -258,8 +258,8 @@ fn capture(setup: &ReleaseSetup, command: &str, label: &str) -> Result<String, S
             unsafe {
                 libc::kill(-(child.id() as i32), libc::SIGKILL);
             }
-            let _ = child.kill();
-            let _ = child.wait();
+            crate::degrade::incidental("kill a child process", child.kill());
+            crate::degrade::incidental("wait for an exiting child", child.wait());
             return Err(format!(
                 "{label} timed out (15s). Check command and GitHub authentication."
             ));

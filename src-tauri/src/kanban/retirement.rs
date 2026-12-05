@@ -494,9 +494,14 @@ pub(in crate::kanban) fn retire(
 
     match &result {
         Ok(_) => {
-            let _ = with_board_mutation(|connection| {
-                operations::complete(connection, &operation_id, "execute")
-            });
+            // Completing the journal is the evidence that the retirement finished; losing
+            // that write silently is how a card looks stuck after it was actually ended.
+            crate::degrade::best_effort(
+                "complete the retirement journal",
+                with_board_mutation(|connection| {
+                    operations::complete(connection, &operation_id, "execute")
+                }),
+            );
         }
         Err(error) => {
             let (code, detail) = failure_code(error);
