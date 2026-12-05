@@ -2,12 +2,13 @@ import { readFileSync } from 'node:fs';
 import { JSDOM } from 'jsdom';
 import postcss from 'postcss';
 import { renderToStaticMarkup } from 'react-dom/server';
+import { stylesheetSource } from './stylesheetSource.mjs';
 
 /* Render components against the real stylesheet and read the winning authored
  * declaration. jsdom supplies DOM matching and layout defaults; this helper
  * supplies specificity/order, custom properties, and color-mix because jsdom's
  * cascade stops at source order and its CSSOM drops some modern values. */
-const stylesheet = readFileSync(new URL('../styles.css', import.meta.url), 'utf8');
+const stylesheet = stylesheetSource();
 const ruleCache = new Map();
 
 /** Flatten @layer wrappers so the cascade order is the authored source order. */

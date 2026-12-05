@@ -3,7 +3,11 @@ import { readFileSync } from 'node:fs';
 import postcss from 'postcss';
 import { parseCss } from '../src/test/cssParser.mjs';
 
-const css = readFileSync(process.argv[2] || new URL('../src/styles.css', import.meta.url), 'utf8');
+// Read the parts: the entry only holds the layer statement and imports.
+const PARTS = ['foundation.css', 'card-detail.css', 'dialogs-terminal.css', 'pi-diff.css', 'states.css'];
+const css = process.argv[2]
+  ? readFileSync(process.argv[2], 'utf8')
+  : PARTS.map((name) => readFileSync(new URL(`../src/styles/${name}`, import.meta.url), 'utf8')).join('\n');
 const root = postcss.parse(css);
 let important = 0;
 let inlineUiDelta = 0;

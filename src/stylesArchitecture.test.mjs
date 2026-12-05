@@ -3,15 +3,38 @@ import { describe, expect, it } from 'vitest';
 import postcss from 'postcss';
 import { declarationsFor, parseCss } from './test/cssParser.mjs';
 
-const css = readFileSync(new URL('./styles.css', import.meta.url), 'utf8');
+import { stylesheetEntry, stylesheetSource } from './test/stylesheetSource.mjs';
+
+const css = stylesheetSource();
+const entry = stylesheetEntry();
 
 describe('global stylesheet architecture', () => {
   it('orders the cascade explicitly, including vendor CSS', () => {
-    expect(css).toContain('@layer reset, tokens, vendor, components, states;');
-    expect(css).toContain('@import "@xterm/xterm/css/xterm.css" layer(vendor);');
-    const root = postcss.parse(css);
+    // The entry owns the cascade order; the rules live in the parts it imports.
+    expect(entry).toContain('@layer reset, tokens, vendor, components, states;');
+    expect(entry).toContain('@import "@xterm/xterm/css/xterm.css" layer(vendor);');
+    const imports = [...entry.matchAll(/@import "\.\/styles\/([a-z-]+\.css)"/g)].map((match) => match[1]);
+    expect(imports).toEqual([
+      'foundation.css',
+      'card-detail.css',
+      'dialogs-terminal.css',
+      'pi-diff.css',
+      'states.css',
+    ]);
+    const root = postcss.parse(entry);
     expect(root.nodes.filter((node) => node.type === 'rule')).toHaveLength(0);
     expect(declarationsFor(css, ':where(button)')).toContain('font-size: var(--fs-12)');
+  });
+
+  it('imports every stylesheet part exactly once, in cascade order', async () => {
+    const { STYLESHEET_PARTS } = await import('./test/stylesheetSource.mjs');
+    const imported = [...entry.matchAll(/@import "\.\/styles\/([a-z-]+\.css)"/g)].map((match) => match[1]);
+    expect(imported).toEqual(STYLESHEET_PARTS);
+    expect(new Set(imported).size).toBe(imported.length);
+    for (const name of imported) {
+      const text = readFileSync(new URL(`./styles/${name}`, import.meta.url), 'utf8');
+      expect(text.trim().length).toBeGreaterThan(100);
+    }
   });
 
   it('defines interface calculations once at root and never in font declarations', () => {

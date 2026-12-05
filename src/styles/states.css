@@ -1,0 +1,11 @@
+/* Cross-component interaction states and the last component overrides. */
+@layer states {
+/* Important: dragging owns the cursor even over interactive descendants. */
+html.kanbanDragging, html.kanbanDragging * { cursor: grabbing !important; }
+/* Important: resizing suppresses selection and owns descendant cursors. */
+body.resizingSplit,
+body.resizingSplit * { user-select: none !important; }
+body.resizingSplit .splitResizeHandle-row,
+body.resizingSplit .splitResizeHandle-row * { cursor: col-resize !important; }
+body.resizingSplit .splitResizeHandle-column,
+body.resizingSplit .splitResizeHandle-column * { cursor: row-resize !important; } }

@@ -1,0 +1,408 @@
+/* Agent surfaces (Pi messages, tools, composer) and the diff view. */
+@layer components {
+.piMarkdown h3 { margin: 22px 0 10px; color: #d1dbe6; font-weight: 600; line-height: 1.25; font-size: calc(var(--pi-font-size, 13px) + 2px); }
+.piMarkdown h4 { margin: 22px 0 10px; color: #d1dbe6; font-weight: 600; line-height: 1.25; font-size: var(--pi-font-size, 13px); }
+.piMarkdown ul, .piMarkdown ol { margin: 8px 0 14px; padding-left: 24px; }
+.piMarkdown li { margin: 4px 0; padding-left: 2px; }
+.piMarkdown strong { color: #d0dae5; font-weight: 650; }
+.piMarkdown a { color: #76a9d4; text-decoration: none; }
+.piMarkdown a:hover { text-decoration: underline; }
+.piMarkdown code { padding: 1px 4px; border: 1px solid var(--card-border, #263746); border-radius: 4px; background: var(--card-code-bg, #111c27); color: #b5c9db; font: .9em ui-monospace, SFMono-Regular, Menlo, monospace; }
+.piMarkdown pre { max-width: 100%; margin: 12px 0 16px; padding: 12px 14px; overflow-x: hidden; overflow-y: auto; border: 1px solid var(--card-border, #263746); border-radius: 7px; background: var(--card-pre-bg, #0a1118); }
+.piMarkdown .piCodeBlock { position: relative; max-width: 100%; margin: 12px 0 16px; }
+.piMarkdown .piCodeBlock pre { margin: 0; padding-right: 42px; }
+.piMarkdown .piCodeBlock.hasPasteAction pre { padding-right: 74px; }
+.piCodeCopyButton { position: absolute; top: 7px; right: 7px; width: 27px; height: 27px; padding: 5px; display: grid; place-items: center; border: 1px solid #314253; border-radius: 5px; background: #181818e8; color: #8195a8; cursor: pointer; opacity: 0; transform: translateY(-2px); transition: opacity .12s ease, transform .12s ease, color .12s ease, border-color .12s ease; }
+.piCodeBlock:hover .piCodeCopyButton { opacity: 1; transform: translateY(0); }
+.piCodeCopyButton:hover { border-color: #49647d; color: #bdd0e0; outline: none; }
+.piCodeCopyButton:focus-visible { opacity: 1; transform: translateY(0); border-color: #49647d; color: #bdd0e0; outline: none;
+}
+.piCodeCopyButton.copied { border-color: #3f7253; color: #75b58b; }
+.piCodePasteButton { right: 40px; }
+.piCodePasteButton.pasted { border-color: #3f7253; color: #75b58b; }
+.piCodePasteButton.pasting { border-color: #49647d; color: #bdd0e0; opacity: 1; transform: translateY(0); }
+.piCodePasteButton.pasting svg { animation: piCodeSpinner .9s linear infinite; }
+.piCodePasteButton .piCodeSpinner circle { stroke-dasharray: 38 12; }
+@keyframes piCodeSpinner { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .piCodePasteButton.pasting svg { animation: none; opacity: .7; } }
+.piCodeCopyButton svg { width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.piMarkdown pre code { padding: 0; border: 0; background: transparent; color: #aebfd0; white-space: pre-wrap; overflow-wrap: anywhere; word-break: normal; }
+.piMarkdown blockquote { margin: 12px 0; padding: 2px 0 2px 12px; border-left: 3px solid #36536d; color: #8195a8; }
+.piMarkdown hr { margin: 20px 0; border: 0; border-top: 1px solid #253443; }
+.piMarkdown table { width: 100%; margin: 12px 0 16px; border-collapse: collapse; font-size: max(8px, calc(var(--pi-font-size, 13px) - 1px)); }
+.piTableScroll { max-width: 100%; margin: 12px 0 16px; overflow-x: auto; }
+.piTableScroll table { width: max-content; min-width: 100%; margin: 0; }
+.piMarkdown td { padding: 7px 9px; border: 1px solid #293a4a; text-align: left; }
+.piMarkdown th { padding: 7px 9px; border: 1px solid #293a4a; text-align: left; background: var(--surface-raised); color: #c1ccd7; }
+.piThinking { clear: both; margin: 12px 0 0; color: #697d91; font-size: max(8px, calc(var(--pi-font-size, 13px) - 2px)); }
+.piThinking summary { min-height: 24px; display: flex; align-items: center; cursor: pointer; }
+.piThinking > div { margin-top: 5px; padding: 9px 0 9px 12px; border-left: 1px solid #2a3b4d; line-height: 1.5; }
+.piThinking + .piMessageTimestamp { margin-top: 0; }
+.piMessage .piToolCard { max-width: none; margin: 10px 0 0; }
+.piThinking + .piToolCard { margin-top: 10px; }
+.piStreamingCursor { display: inline-block; width: 6px; height: 13px; margin-left: 3px; background: #719bc0; vertical-align: -2px; animation: piCursorBlink 1s step-end infinite; }
+@keyframes piCursorBlink { 50% { opacity: 0; } }
+.piWorkingIndicator { width: 100%; min-height: 24px; margin: 0 0 18px; padding-left: 10px; display: flex; align-items: center; gap: 5px; color: #8195a8; font-size: var(--fs-11); font-weight: 500; }
+.piWorkingDots { display: inline-flex; align-items: center; gap: 3px; }
+.piWorkingDots i { width: 3px; height: 3px; border-radius: 50%; background: #718ba3; animation: piWorkingPulse 1.2s ease-in-out infinite; }
+.piWorkingDots i:nth-child(2) { animation-delay: .16s; }
+.piWorkingDots i:nth-child(3) { animation-delay: .32s; }
+@keyframes piWorkingPulse { 0%, 60%, 100% { opacity: .3; transform: translateY(0); } 30% { opacity: 1; transform: translateY(-2px); } }
+@media (prefers-reduced-motion: reduce) { .piWorkingDots i { animation: none; opacity: .65; } }
+.piToolCard { width: 100%; max-width: none; margin: 0 auto 14px; border: 1px solid #202e3c; border-radius: 7px; background: var(--surface-inset); color: #8192a4; font-size: max(8px, calc(var(--pi-font-size, 13px) - 3px)); }
+.piToolCard summary { min-height: 30px; padding: 0 9px; display: flex; align-items: center; gap: 7px; cursor: pointer; list-style: none; }
+.piToolCard summary::-webkit-details-marker { display: none; }
+.piToolCard summary strong { position: relative; top: -1px; min-width: 0; overflow: hidden; color: #91a2b4; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: max(8px, calc(var(--pi-font-size, 13px) - 3px)); font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
+.piToolCard.bash .piToolExpandedCommand { display: none; }
+.piToolCard.bash[open] summary { align-items: flex-start; padding-top: 7px; padding-bottom: 7px; }
+.piToolCard.bash[open] .piToolSummaryLabel { display: none; }
+.piToolCard.bash[open] .piToolExpandedCommand { display: block; overflow: visible; overflow-wrap: anywhere; white-space: pre-wrap; word-break: break-word; }
+.piToolCard.bash[open] .piToolStatus { flex: 0 0 auto; margin-top: 3px; }
+.piToolStatus { flex: 0 0 7px; width: 7px; height: 7px; margin-left: auto; border-radius: 50%; background: #52667a; }
+.piToolCard.running .piToolStatus { border: 1.5px solid #c7a357; border-top-color: transparent; background: transparent; animation: githubCiSpin .8s linear infinite; }
+.piToolCard.complete .piToolStatus { background: transparent; }
+.piToolCard.error .piToolStatus { background: #aa5555; }
+.piToolCard pre { box-sizing: border-box; min-width: 0; max-width: 100%; max-height: 240px; margin: 0; padding: 9px 12px; overflow-y: auto; overflow-x: hidden; border-top: 1px solid var(--card-border, #1d2a37); color: #77899c; white-space: pre-wrap; overflow-wrap: anywhere; word-break: break-word; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: max(8px, calc(var(--pi-font-size, 13px) - 3px)); line-height: 1.45; }
+.piToolCard[open] pre { max-height: none; overflow-y: visible; }
+.piEditDiff { max-height: 360px; overflow: auto; border-top: 1px solid var(--card-border, #1d2a37); background: var(--card-pre-bg, #0a1118); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: max(8px, calc(var(--pi-font-size, 13px) - 3px)); line-height: 1.45; }
+.piToolCard[open] .piEditDiff { max-height: none; overflow: visible; }
+.piDiffLine { min-width: max-content; padding: 0 12px; color: #718397; white-space: pre; }
+.piDiffLine:first-child { padding-top: 8px; }
+.piDiffLine:last-child { padding-bottom: 8px; }
+.piDiffLine.added { background: #163222; color: #8fc49d; }
+.piDiffLine.removed { background: #381d22; color: #da8d94; }
+.piDiffLine.context { color: #718397; }
+.projectMcpSettings { display: grid; gap: 7px; margin: 12px 0; }
+.projectMcpSettings small { color: #97a8ba; line-height: 1.45; }
+.piMcpRestartConfirm, .piMcpCommandStatus { max-width: 820px; margin: 8px auto; padding: 8px 11px; border: 1px solid #425771; border-radius: 7px; background: var(--surface-hover); color: #b4c5d6; font-size: var(--fs-11); line-height: 1.45; display: flex; align-items: center; gap: 9px; }
+.piMcpRestartConfirm span, .piMcpCommandStatus span { flex: 1; }
+.piMcpStatus button, .piMcpRestartConfirm button, .piMcpCommandStatus button { border: 1px solid #526b84; border-radius: 5px; background: var(--surface-drag); color: #d1dfea; cursor: pointer; padding: 5px 7px; }
+.piMcpStatus { max-width: 820px; margin: 8px auto; padding: 8px 11px; border: 1px solid #425771; border-radius: 7px; background: var(--surface-hover); color: #b4c5d6; font-size: var(--fs-11); line-height: 1.45; display: flex; align-items: center; gap: 9px; position: relative; flex-wrap: wrap; padding-right: 36px; }
+.piMcpStatus span { flex: 1 1 320px; min-width: 0; }
+.piMcpStatus .piMcpDismiss { position: absolute; top: 6px; right: 6px; width: 24px; height: 24px; padding: 0; font-size: var(--fs-18); line-height: 1; background: transparent; }
+.piMcpStatus .piMcpDismiss:hover { background: var(--surface-action); color: #fff; } }
+@layer components {
+.piMcpStatus .piMcpDismiss:focus-visible { background: var(--surface-action); color: #fff; outline: 2px solid #92b6d5; outline-offset: 2px; }
+.piGuiError { max-width: 820px; margin: 12px auto; padding: 9px 11px; border: 1px solid #633b3e; border-radius: 7px; background: #2b191d; color: #d38b91; font-size: var(--fs-11); display: flex; align-items: center; gap: 10px; }
+.piGuiError span { flex: 1; }
+.piGuiError button { border: 1px solid #79484d; border-radius: 5px; background: #3a2227; color: #dda0a5; cursor: pointer; font-size: var(--fs-10); padding: 5px 7px; }
+.piComposer { position: relative; z-index: 1; flex: 0 0 auto; margin: 0 var(--pi-composer-inset); padding: 8px 9px 7px 12px; border: 1px solid #2a3a4a; border: 1px solid color-mix(in srgb, var(--pi-pane-accent) 38%, #263544); border-radius: 10px; background: var(--surface-panel); display: flex; flex-direction: column; gap: 0; box-shadow: 0 6px 22px #0005; }
+.piComposer:focus-within { border-color: #446b8e; border-color: color-mix(in srgb, var(--pi-pane-accent) 76%, #52677b); box-shadow: 0 0 0 1px #294b68, 0 6px 22px #0005; box-shadow: 0 0 0 1px color-mix(in srgb, var(--pi-pane-accent) 45%, transparent), 0 6px 22px #0005; }
+.piComposerRow { min-width: 0; display: flex; align-items: flex-end; gap: 8px; }
+.piComposerRow:has(textarea.singleLine) { align-items: center; }
+.piComposerContent { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.piGuiFooter { box-sizing: border-box; width: auto; height: var(--pi-composer-bottom-inset); min-width: 0; flex: 0 0 var(--pi-composer-bottom-inset); margin: 0 var(--pi-composer-inset); display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; }
+.piGuiFooter > * { position: relative; top: -1px; }
+.piGuiContextBar { width: auto; max-width: 100%; min-width: 0; justify-self: center; justify-content: center; gap: 6px; overflow: visible; }
+.piQuickResponses { box-sizing: border-box; max-width: 100%; min-width: 0; padding-left: 11px; justify-self: start; display: flex; flex-wrap: wrap; align-items: center; gap: 2px; }
+.piQuickResponses button { padding: 1px 5px; border: 0; border-radius: 4px; outline: 0; background: transparent; color: #718397; cursor: pointer; font: 600 var(--fs-9)/1 ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: .04em; }
+.piQuickResponses button:hover:not(:disabled) { background: var(--surface-hover); color: #b7c6d4; }
+.piQuickResponses button:focus-visible { background: var(--surface-hover); color: #c8d6e2; box-shadow: 0 0 0 1px #47647e; }
+.piQuickResponses button:disabled { color: #3f4e5d; cursor: default; opacity: .65; }
+.piGuiFooterBalance { min-width: 0; }
+.piCommandMenu { position: absolute; z-index: 18; left: 0; right: 0; bottom: calc(100% + 6px); max-height: min(330px, 45vh); overflow-y: auto; padding: 5px; border: 1px solid #304255; border-radius: 8px; background: var(--surface-panel); box-shadow: 0 12px 32px #000a; }
+.piCommandMenu button { box-sizing: border-box; width: 100%; min-width: 0; padding: 7px 8px; border: 0; border-radius: 5px; background: transparent; color: #8799ac; display: flex; align-items: center; justify-content: space-between; gap: 14px; text-align: left; cursor: pointer; }
+.piPathMenu button { text-transform: none; }
+.piCommandMenu button:hover, .piCommandMenu button.selected { background: var(--surface-hover); color: #c3d0dd; }
+.piCommandMenu button > span { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.piCommandMenu strong { overflow: hidden; color: inherit; font: var(--fs-10) ui-monospace, SFMono-Regular, Menlo, monospace; text-overflow: ellipsis; white-space: nowrap; }
+.piCommandMenu small { overflow: hidden; color: #687b8f; font-size: var(--fs-9); text-overflow: ellipsis; white-space: nowrap; }
+.piCommandMenu em { flex: 0 0 auto; color: #52677c; font-size: var(--fs-8); font-style: normal; }
+.piComposer textarea { box-sizing: border-box; width: 100%; min-height: 23px; padding: 3px 0; resize: none; border: 0; outline: 0; background: transparent; color: #c7d1dc; font-family: inherit; font-size: calc(var(--pi-font-size, 13px) + 2px); line-height: 1.45; }
+.piComposer textarea.singleLine { transform: translateY(-2px); }
+.piComposerError { margin-bottom: 6px; color: #cf7e85; font-size: var(--fs-9); }
+.piComposer textarea::placeholder { color: #536579; text-indent: 4px; }
+.piComposerAction { flex: 0 0 28px; width: 28px; height: 28px; padding: 0; border: 1px solid #6388a8; border: 1px solid color-mix(in srgb, var(--pi-pane-accent) 70%, #738291); border-radius: 7px; background: #477aa5; background: color-mix(in srgb, var(--pi-pane-accent) 62%, #263746); color: #eef6fc; color: color-mix(in srgb, var(--pi-pane-accent) 12%, #f2f6fa); cursor: pointer; display: grid; place-items: center; line-height: 1; font-size: var(--fs-16); font-weight: 650; }
+.piSendArrow { width: 14px; height: 14px; display: block; overflow: visible; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.piComposerAction:hover:not(:disabled) { background: #568ab5; background: color-mix(in srgb, var(--pi-pane-accent) 76%, #324658); }
+.piComposerAction:disabled { opacity: .35; cursor: default; }
+.piComposerAction.stop { border-color: color-mix(in srgb, var(--pi-pane-accent) 70%, #738291); background: color-mix(in srgb, var(--pi-pane-accent) 62%, #263746); color: color-mix(in srgb, var(--pi-pane-accent) 12%, #f2f6fa); }
+.piStopSquare { width: 8px; height: 8px; display: block; border-radius: 1px; background: currentColor; }
+.piSelectionPopup { position: absolute; z-index: 24; display: flex; gap: 1px; padding: 2px; border: 1px solid #3a4b5d; border-radius: 5px; background: var(--surface-raised); box-shadow: 0 4px 14px #0009; transform: translate(-50%, -100%); }
+.piSelectionPopup.below { transform: translate(-50%, 0); }
+.piSelectionPopup button { padding: 3px 6px; border: 0; border-radius: 3px; background: transparent; color: #9cadbe; cursor: pointer; font-size: var(--fs-9); line-height: 1.2; white-space: nowrap; }
+.piSelectionPopup button:hover { background: var(--surface-selected); color: #d1dbe5; }
+.piStructuredRequest { width: min(560px, 92%); box-sizing: border-box; margin: 0 auto 16px; padding: 11px 12px; border: 1px solid #2b4053; border-radius: 8px; background: var(--surface-panel); color: #8599ac; }
+.piStructuredRequest > strong { display: block; color: #b8c6d3; font-size: var(--fs-11); font-weight: 600; }
+.piStructuredRequest p { margin: 5px 0 0; color: #7f92a5; font-size: var(--fs-10); line-height: 1.45; white-space: pre-wrap; }
+.piStructuredRequestActions { margin-top: 9px; display: flex; flex-wrap: wrap; gap: 6px; }
+.piStructuredRequestActions button { padding: 5px 10px; border: 1px solid #38536b; border-radius: 6px; background: var(--surface-parent); color: #aebdca; cursor: pointer; font: var(--fs-10) inherit; }
+.piStructuredRequestActions button:hover, .piStructuredRequestActions button:focus-visible { border-color: #557a99; background: var(--surface-selected); color: #d5e0e9; outline: none; }
+.piExtensionOverlay { position: absolute; inset: 0; z-index: 20; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); place-items: center; padding: 12px; background: #0a0a0ab8; backdrop-filter: blur(2px); }
+.piExtensionDialog { box-sizing: border-box; display: flex; flex-direction: column; min-width: 0; min-height: 0; width: min(460px, 100%); max-height: min(80dvh, 100%); overflow: hidden; overflow-wrap: anywhere; padding: 17px; border: 1px solid #35495d; border-radius: 10px; background: var(--surface-panel); box-shadow: 0 16px 50px #0009; }
+.piExtensionDialog > strong { display: block; color: #d0dae5; font-size: var(--fs-13); }
+.piExtensionDialog p { margin: 9px 0 14px; color: #8496a8; font-size: var(--fs-11); line-height: 1.5; white-space: pre-wrap; }
+.piExtensionDialog input, .piExtensionDialog textarea { box-sizing: border-box; width: 100%; margin-top: 12px; padding: 8px 9px; border: 1px solid #304357; border-radius: 6px; outline: 0; resize: vertical; background: var(--surface-inset); color: #c3ceda; font: var(--fs-12)/1.45 inherit; }
+.piExtensionDialog input:focus, .piExtensionDialog textarea:focus { border-color: #527b9e; }
+.piExtensionOptions { margin-top: 12px; display: flex; flex-direction: column; gap: 6px; }
+.piExtensionOptions button { padding: 8px 10px; border: 1px solid #304357; border-radius: 6px; background: var(--surface-raised); color: #aebdcb; text-align: left; cursor: pointer; }
+.piExtensionOptions button:hover { border-color: #4e708e; background: var(--surface-hover); }
+.scriptedDeliveryStatus { display: flex; flex-direction: column; gap: 2px; margin-right: auto; color: #9fb4c7; font-size: var(--fs-12); }
+.scriptedDeliveryStatus small { color: #70879a; }
+.scriptedDeliveryStatus.stage-push_failed, .scriptedDeliveryStatus.stage-deployment_failed, .scriptedDeliveryStatus.stage-cancelled, .scriptedDeliveryStatus.stage-uncertain { color: #d6a06f; }
+.scriptedDeliveryOutput { position: absolute; z-index: 3; left: 16px; right: 16px; bottom: 12px; max-height: 45%; overflow: auto; border: 1px solid #2c4052; border-radius: 7px; background: var(--surface-panel); color: #aebdca; font-size: var(--fs-12); }
+.scriptedDeliveryOutput summary { cursor: pointer; padding: 8px 10px; color: #91a9bc; }
+.scriptedDeliveryOutput pre { margin: 0; padding: 10px; border-top: 1px solid var(--card-border, #263746); white-space: pre-wrap; overflow-wrap: anywhere; }
+.piExtensionActions { margin-top: 14px; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 7px; }
+.piExtensionActions button { padding: 6px 10px; border: 1px solid #33475a; border-radius: 6px; background: var(--surface-parent); color: #9dadbd; cursor: pointer; }
+.piExtensionActions button.primary { border-color: #49779e; background: var(--surface-action-hover); color: #eef6fc; }
+@media (max-width: 900px) {
+  .piGuiContext { gap: 5px; }
+}
+/* Repository-owned release command, rendered by the shared terminal. */
+.releaseView { flex: 1; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden; background: var(--surface-inset); color: #aebdcb; }
+.releaseView.active { display: flex; }
+.releaseControls { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 16px; }
+.releaseControls label { display: flex; align-items: center; gap: 8px; }
+.releaseControls input { width: 140px; padding: 8px; border: 1px solid #2c4053; border-radius: 6px; background: var(--surface-panel); color: #c5d1dc; }
+:where(.releaseControls button) { padding: 8px 12px; border: 1px solid #34495d; border-radius: 6px; }
+.releaseLatest { min-width: 0; overflow-wrap: anywhere; color: #8498aa; }
+.releaseView > [role="alert"] { margin: 0 16px 12px; color: #df858b; }
+.releaseTerminal { display: flex; flex: 1; min-height: 0; min-width: 0; }
+/* Match the workspace dialog's inner bottom corners (12px radius - 1px border).
+   Its overflow clip otherwise cuts the square terminal border into three pieces. */
+.releaseTerminal > .terminal { flex: 1; border-radius: 0 0 11px 11px; }
+.cleanupPreflightModal { width: min(560px, 100%); padding: 16px; gap: 8px; }
+.cleanupPreflightModal:focus { outline: none; }
+/* Match the scrollport inset and classic scrollbar gutter in all three sections.
+   Four pixels of padding also clear the footer buttons' keyboard focus outlines. */ }
+@layer components {
+.cleanupPreflightModal > :is(h2, .cleanupPreflightList, .modalActions) { margin: 0; padding: 4px; scrollbar-gutter: stable; }
+.cleanupPreflightModal > :is(h2, .modalActions) { overflow: hidden; }
+.cleanupPreflightList { overflow: auto; display: grid; gap: 12px; }
+.cleanupPreflightEntry { min-width: 0; display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; border: 1px solid #2d3d4f; border-radius: 8px; padding: 12px; background: rgb(10 10 10 / .55); }
+.cleanupPreflightEntry > strong { min-width: 0; max-width: 100%; }
+.cleanupPreflightEntry.blocked { border-color: rgba(211, 99, 99, .55); }
+.cleanupPreflightStatus { min-width: 0; display: flex; flex-wrap: wrap; gap: 8px 12px; color: #8091a5; }
+.cleanupPreflightModal .cleanupOverride { flex-basis: 100%; min-width: 0; display: flex; align-items: center; gap: 8px; margin: 0; color: #d9a1a1; }
+.cleanupPreflightModal .cleanupOverride input { flex: none; width: auto; margin: 0; padding: 0; }
+/* Only open, project-owned cards supply these tokens. Per-selector fallbacks keep
+   unowned cards and shared Pi/scripted output outside cards exactly neutral. */
+.kanbanDetail.cardWorkspace[data-project-color] {
+  --card-border: color-mix(in srgb, var(--project-accent) 38%, #263544);
+  --card-code-bg: color-mix(in srgb, var(--project-accent) 8%, #111c27);
+  --card-pre-bg: color-mix(in srgb, var(--project-accent) 6%, #0a1118);
+}
+.kanbanDetail.cardWorkspace[data-project-color] :is(.kanbanDetailMeta, .cardHistory, .kanbanChildList, .cardWorkspaceTabs, .cardDiffExplorer, .diffReviewToolbar, .diffOverallComment, .diffFileComments, .diffInlineComment, .piToolCard, .scriptedDeliveryOutput),
+.kanbanDetail.cardWorkspace[data-project-color] > footer {
+  border-color: var(--card-border);
+}
+.kanbanDetail.cardWorkspace[data-project-color] :is(
+  .piMarkdown hr, .piMarkdown blockquote, .piMarkdown th, .piMarkdown td,
+  .kanbanCardDescription:not(.piMarkdown) th, .kanbanCardDescription:not(.piMarkdown) td
+) {
+  border-color: var(--card-border);
+}
+.kanbanDetail.cardWorkspace[data-project-color] .kanbanCardDescription code {
+  background: var(--card-code-bg);
+}
+.kanbanDetail.cardWorkspace[data-project-color] :is(.kanbanCardDescription pre, .piToolCard pre, .scriptedDeliveryOutput pre) {
+  background: var(--card-pre-bg);
+}
+/* Block code inherits the pre surface rather than painting an inline-code patch. */
+.kanbanDetail.cardWorkspace[data-project-color] .kanbanCardDescription pre code {
+  background: transparent;
+}
+/* Project accents live on owner boundaries. Unowned/global content never inherits a board filter. */
+[data-project-color="blue"] { --project-accent: #3b82f6; }
+[data-project-color="slate"] { --project-accent: #849bb0; }
+[data-project-color="teal"] { --project-accent: #56a9a4; }
+[data-project-color="green"] { --project-accent: #77ab81; }
+[data-project-color="amber"] { --project-accent: #c3a16a; }
+[data-project-color="coral"] { --project-accent: #ca8f76; }
+[data-project-color="rose"] { --project-accent: #bd839b; }
+[data-project-color="violet"] { --project-accent: #a58dc8; }
+[data-project-color="indigo"] { --project-accent: #849ad0; }
+[data-project-color="cyan"] { --project-accent: #70abc3; }
+[data-project-color] {
+  --project-badge-color: #687c92;
+  --project-badge-color: color-mix(in srgb, var(--project-accent) 58%, #687c92);
+  --project-badge-border: #34495d;
+  --project-badge-border: color-mix(in srgb, var(--project-accent) 35%, #253545);
+  --project-badge-surface: #172431;
+  --project-badge-surface: color-mix(in srgb, var(--project-accent) 12%, #101922);
+  --project-tab-accent: var(--project-accent);
+  --project-note-focus: var(--project-accent);
+  --project-status-color: #e0e9ef;
+  --project-status-color: color-mix(in srgb, var(--project-accent) 46%, #f2f6fa);
+  --project-status-border: #52799c;
+  --project-status-border: color-mix(in srgb, var(--project-accent) 69%, #263747);
+  --project-status-surface: #243e56;
+  --project-status-surface: color-mix(in srgb, var(--project-accent) 32%, #172431);
+  --project-detail-status-color: var(--project-status-color);
+  --project-detail-status-border: var(--project-status-border);
+  --project-detail-status-surface: var(--project-status-surface);
+  --project-card-number: #96aabd;
+  --project-card-number: color-mix(in srgb, var(--project-accent) 66%, #b4c5d4);
+  --project-card-hover-border: #344f69;
+  --project-card-hover-border: color-mix(in srgb, var(--project-accent) 53%, #28394a);
+  --project-card-hover-surface: #192838;
+  --project-card-hover-surface: color-mix(in srgb, var(--project-accent) 24%, #15202c);
+}
+.kanbanProjectBadge[data-project-color] { border-color: var(--project-badge-border); background: var(--project-badge-surface); color: var(--project-badge-color); }
+/* The full-card open button overlays the card. Its generic hover background must
+   stay transparent or it hides the owning project's card surface underneath. */
+.kanbanCard > .kanbanCardOpen:hover:not(:disabled),
+.kanbanCard > .kanbanCardOpen:focus-visible { background: transparent; }
+.kanbanCard[data-project-color] .kanbanCardNumber { color: var(--project-card-number); }
+.kanbanDetail[data-project-color] .kanbanDetailHeaderMetaLeft > .kanbanDetailNumber { color: var(--project-card-number); }
+.kanbanDetail:not([data-project-color]) .kanbanDetailHeaderMetaLeft > .kanbanDetailNumber { color: #96aabd; }
+.kanbanListRows > .kanbanListRow:hover:not(.keyboardFocused):not(.kanbanListPlaceholder) { border-color: var(--kanban-border-hover); background: var(--kanban-card-surface-hover); }
+.kanbanListRows > .kanbanListRow[data-project-color]:hover:not(.keyboardFocused):not(.kanbanListPlaceholder) { border-color: var(--project-card-hover-border); background: var(--project-card-hover-surface); }
+/* Keep the existing keyboard-focus outline and border when the pointer overlaps it. */
+.kanbanListRows > .kanbanListRow.keyboardFocused:hover { border-color: #466b8d; }
+.kanbanListRows > .kanbanListRow[data-project-color].keyboardFocused:hover { background: var(--project-card-hover-surface); }
+.kanbanListRows > .kanbanListRow:not([data-project-color]).keyboardFocused:hover { background: var(--kanban-card-surface-hover); }
+.kanbanProjectBadge.invalid { border-color: #34495d; background: var(--surface-parent); color: #687c92; }
+.kanbanCardStatusBadge[data-project-color] { border-color: var(--project-status-border); background: var(--project-status-surface); color: var(--project-status-color); }
+.kanbanCardStatusBadge:not([data-project-color]),
+.kanbanDetail:not([data-project-color]) .kanbanDetailHeaderMeta .kanbanCardStatus { border-color: #34485a; background: var(--surface-hover); color: #a0afbe; }
+.kanbanDetail[data-project-color] .kanbanDetailHeaderMeta .kanbanCardStatus { border-color: var(--project-detail-status-border); background: var(--project-detail-status-surface); color: var(--project-detail-status-color); }
+.kanbanProjectAssignment[data-project-color] { border-color: var(--project-badge-border); color: var(--project-badge-color); }
+.cardWorkspace[data-project-color] .cardWorkspaceTabs > button:hover:not(:disabled),
+.cardWorkspace[data-project-color] .cardDiffTab:hover:has(button:not(:disabled)) { background: var(--project-card-hover-surface); }
+[data-project-color] .cardWorkspaceTabs button.active,
+[data-project-color] .cardDiffTab.active { border-bottom-color: var(--project-tab-accent); }
+[data-project-color] .projectNotesView textarea:focus { border-color: var(--project-note-focus); }
+.projectColorField { min-width: 0; padding: 8px 0; border: 0; color: #aab9c8; }
+.projectColorField legend { padding: 0; font-size: var(--fs-12); }
+.projectColorField small { display: block; margin-top: 6px; text-transform: capitalize; color: #96a9ba; }
+.projectColorSwatches { display: flex; flex-wrap: wrap; gap: 8px; padding: 8px 2px; }
+.projectColorSwatches .projectColorSwatch { position: relative; display: grid; place-items: center; width: 29px; height: 29px; margin: 0; cursor: pointer; }
+.projectColorSwatch input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.projectColorSwatch span { display: block; width: 19px; height: 19px; border-radius: 50%; background: var(--project-accent); border: 2px solid #35485a; pointer-events: none; }
+.projectColorSwatch input:checked + span { outline: 2px solid #d8e4ee; outline-offset: 2px; }
+.projectColorSwatch input:focus-visible + span { box-shadow: 0 0 0 4px #101922, 0 0 0 6px #fff; }
+.projectColorSwatch input:disabled + span { opacity: .5; }
+.modalActions button.danger, .modalActions button.dangerAction {
+  border-color: #7f3434;
+  background: #3a2227;
+  color: #f0a0a0;
+}
+.modalActions button.danger:hover:not(:disabled), .modalActions button.dangerAction:hover:not(:disabled) { background: #553038; }
+/* Action buttons default to neutral gray. Only definite owner surfaces supply a project accent;
+   navigation, status, danger and nested global controls are deliberately excluded. */
+.kanbanHeaderActions > [data-card-action="primary"]:not(:disabled),
+.modalActions [data-card-action="primary"]:not(:disabled),
+.settingsPageActions [data-card-action="primary"]:not(:disabled),
+.kanbanDetail :is([data-card-action="primary"], [data-card-action="embedded-primary"]):not(:disabled),
+.releaseView [data-card-action="primary"]:not(:disabled) {
+  border-color: #657c91;
+  background: var(--surface-action);
+  color: #f5f8fa;
+}
+.kanbanHeaderActions > [data-card-action="primary"]:hover:not(:disabled),
+.modalActions [data-card-action="primary"]:hover:not(:disabled),
+.settingsPageActions [data-card-action="primary"]:hover:not(:disabled),
+.kanbanDetail :is([data-card-action="primary"], [data-card-action="embedded-primary"]):hover:not(:disabled),
+.releaseView [data-card-action="primary"]:hover:not(:disabled) {
+  border-color: #839cb2;
+  background: var(--surface-action-hover);
+}
+:is(.kanbanHeaderActions, .modalActions, .settingsPageActions, .kanbanEditActions, .cardFooterActionGroupLeft, .releaseControls) > button:is([data-card-action="primary"], [data-card-action="secondary"], [data-card-action="tertiary"]):focus-visible,
+.releaseControls > button:focus-visible,
+.kanbanNewCardActionButtons > button:focus-visible {
+  outline: 2px solid #a6bed2;
+  outline-offset: 2px;
+}
+.modalActions > button:is(.danger, .dangerAction):focus-visible,
+.settingsPageActions > button.dangerAction:focus-visible { outline: 2px solid #f0a0a0; outline-offset: 2px; }
+:is(.projectDialog, .kanbanNewCardDialog, .settingsContent, .settingsPrompt)[data-project-color] :is(.modalActions, .settingsPageActions, .kanbanEditActions, .cardFooterActionGroupLeft) [data-card-action="primary"]:not(:disabled),
+.releaseView[data-project-color] [data-card-action="primary"]:not(:disabled) {
+  border-color: var(--project-accent);
+  background: color-mix(in srgb, var(--project-accent) 48%, #152737);
+  color: #f5f8fa;
+}
+:is(.projectDialog, .kanbanNewCardDialog, .settingsContent, .settingsPrompt)[data-project-color] :is(.modalActions, .settingsPageActions, .kanbanEditActions, .cardFooterActionGroupLeft) [data-card-action="primary"]:hover:not(:disabled),
+.releaseView[data-project-color] [data-card-action="primary"]:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--project-accent) 62%, #203345);
+}
+:is(.projectDialog, .kanbanNewCardDialog, .settingsContent, .settingsPrompt)[data-project-color] :is(.modalActions, .settingsPageActions, .kanbanEditActions, .cardFooterActionGroupLeft, .settingsInlineAction) button[data-card-action="secondary"]:not(:disabled) {
+  border-color: color-mix(in srgb, var(--project-accent) 32%, #28394a);
+}
+:is(.projectDialog, .kanbanNewCardDialog, .settingsContent, .settingsPrompt)[data-project-color] :is(.modalActions, .settingsPageActions, .kanbanEditActions, .cardFooterActionGroupLeft, .settingsInlineAction) button[data-card-action="secondary"]:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--project-accent) 14%, #182431);
+}
+/* Embedded-primary retains legacy neutral treatment for nested Pi prompts; it is
+   intentionally excluded from owner-themed card variants.
+   Explicit card actions only: never theme embedded editor/terminal controls or navigation.
+   Keep the owner boundary here (not the board filter), and retain disabled opacity. */
+.kanbanDetail.cardWorkspace[data-project-color] button[data-card-action] {
+  --card-action-text: color-mix(in srgb, var(--project-accent) 46%, #f2f6fa);
+  --card-action-focus: color-mix(in srgb, var(--project-accent) 65%, #f2f6fa);
+}
+.kanbanDetail.cardWorkspace[data-project-color] button[data-card-action="primary"] {
+  border-color: var(--project-accent);
+  background: color-mix(in srgb, var(--project-accent) 48%, #152737);
+  color: #f5f8fa;
+}
+.kanbanDetail.cardWorkspace[data-project-color] button[data-card-action="primary"]:hover:not(:disabled) {
+  border-color: var(--card-action-focus);
+  background: color-mix(in srgb, var(--project-accent) 52%, #203345);
+}
+.kanbanDetail.cardWorkspace[data-project-color] button[data-card-action="secondary"] {
+  border-color: color-mix(in srgb, var(--project-accent) 42%, #28394a);
+  background: color-mix(in srgb, var(--project-accent) 12%, #182431);
+  color: var(--card-action-text);
+}
+.kanbanDetail.cardWorkspace[data-project-color] button[data-card-action="secondary"]:hover:not(:disabled) {
+  border-color: var(--project-accent);
+  background: color-mix(in srgb, var(--project-accent) 22%, #182431);
+}
+.kanbanDetail.cardWorkspace[data-project-color] button[data-card-action="tertiary"] {
+  border: 0;
+  background: transparent;
+  color: var(--card-action-text);
+}
+.kanbanDetail.cardWorkspace[data-project-color] button[data-card-action="tertiary"]:hover:not(:disabled) {
+  background: transparent;
+  color: color-mix(in srgb, var(--project-accent) 25%, #f2f6fa);
+}
+.kanbanDetail.cardWorkspace[data-project-color] button:is([data-card-action="primary"], [data-card-action="secondary"], [data-card-action="tertiary"]):focus-visible {
+  outline: 2px solid var(--card-action-focus);
+  outline-offset: 2px;
+}
+/* Unowned cards retain neutral fallback styling, including a lone primary ghost action. */ }
+@layer components {
+.kanbanDetail.cardWorkspace:not([data-project-color]) .cardFooterActions button.workflowActionNeutralGhost[data-card-action="tertiary"] {
+  border: 0;
+  background: transparent;
+  color: #93a4b7;
+}
+.kanbanDetail.cardWorkspace:not([data-project-color]) .cardFooterActions button.workflowActionNeutralGhost[data-card-action="tertiary"]:is(:hover, :focus-visible):not(:disabled) {
+  background: transparent;
+  color: #c4d0dc;
+  outline: 2px solid #93a4b7;
+  outline-offset: 2px;
+}
+/* Danger wins even when it is the sole/primary workflow action, including without an owner. */
+.kanbanDetail.cardWorkspace .cardFooterActions button.workflowActionDangerGhost[data-card-action="danger-tertiary"] {
+  border: 0;
+  background: transparent;
+  color: #d79298;
+}
+.kanbanDetail.cardWorkspace .cardFooterActions button.workflowActionDangerGhost[data-card-action="danger-tertiary"]:is(:hover, :focus-visible):not(:disabled) {
+  background: transparent;
+  color: #f0aab0;
+  outline: 2px solid #d79298;
+  outline-offset: 2px;
+}
+/* Agent failure reason and in-place recovery. The actionable line stays visible;
+   the complete raw detail is a disclosure, never the card title or status badge. */
+.cardAgentFailure { min-width: 0; display: grid; gap: 9px; padding: 11px 12px; border: 1px solid #614247; border-radius: 8px; background: #21191c; }
+.cardAgentFailureSummary { min-width: 0; display: flex; align-items: baseline; justify-content: space-between; gap: 10px 16px; flex-wrap: wrap; }
+.cardAgentFailureSummary > div { min-width: 0; display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.cardAgentFailureSummary strong { color: #e6b3b8; font-size: var(--fs-11); }
+.cardAgentFailureSummary code { min-width: 0; overflow: hidden; color: #f0c7ca; font: 550 var(--fs-10) ui-monospace, SFMono-Regular, Menlo, monospace; text-overflow: ellipsis; white-space: nowrap; }
+.cardAgentRetryStatus { color: #c7a5a9; font-size: var(--fs-10); }
+.cardAgentFailureActions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.cardAgentFailureNote { display: grid; gap: 5px; color: #9dafc0; font-size: var(--fs-10); }
+.cardAgentFailureNote input { min-width: 0; }
+.cardAgentModelPicker { max-height: 210px; display: grid; gap: 3px; overflow: auto; padding: 6px; border: 1px solid #314558; border-radius: 7px; background: var(--surface-panel); }
+.cardAgentModelPicker button { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; padding: 7px 8px; border: 0; background: transparent; text-align: left; }
+.cardAgentModelPicker button:hover { background: var(--surface-hover); }
+.cardAgentModelPicker strong { overflow: hidden; color: #cdd9e4; text-overflow: ellipsis; white-space: nowrap; }
+.cardAgentModelPicker small { color: #7f94a8; font-size: var(--fs-9); }
+.cardAgentFailureDetail { color: #a68c8f; font-size: var(--fs-10); }
+.cardAgentFailureDetail summary { cursor: pointer; color: #b9a0a3; }
+.cardAgentFailureDetail pre { max-height: 220px; margin: 7px 0 0; padding: 9px; overflow: auto; border: 1px solid #402c30; border-radius: 6px; background: #171113; color: #d0b7ba; font: var(--fs-9)/1.45 ui-monospace, SFMono-Regular, Menlo, monospace; white-space: pre-wrap; overflow-wrap: anywhere; } }
