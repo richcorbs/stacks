@@ -1241,6 +1241,7 @@ pub(in crate::kanban) fn kanban_set_merge_target_operation(
     if repository_coordinator::repository_identity(&target_checkout_path)? != identity {
         return Err("The merge target belongs to a different repository".to_string());
     }
+    // stacks-lock: same check-then-act: the recorded source repository and branch must still match live git while the lock is held
     repository_coordinator::global().coordinate(&identity, || with_board_mutation(|connection| {
         validate_card_environment_project(connection, &id)?;
         if card_repository_identity(&id, true)? != identity {

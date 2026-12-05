@@ -617,6 +617,7 @@ pub(in crate::kanban) fn kanban_validate_project_deletion_operation(
 pub(in crate::kanban) fn kanban_delete_project_records_operation(
     project_id: String,
 ) -> Result<(), String> {
+    // stacks-lock: project files are deleted before the rows commit; moving this out of the transaction would lose files for a deletion that then fails
     with_board_mutation(|connection| {
         let card_ids = validate_project_deletion(connection, &project_id)?;
         let transaction = connection.savepoint().map_err(db_error)?;

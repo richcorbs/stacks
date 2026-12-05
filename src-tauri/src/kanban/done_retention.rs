@@ -965,6 +965,7 @@ pub(super) fn execute(
     for id in jobs {
         let purge = (|| {
             let staged = staged_directory(&id)?;
+            // stacks-lock: purge files and rows must commit together; a half-purged card is unrepresentable
             with_board_mutation(|db| {
                 finish_purge(db, &id, &staged, |p| {
                     fs::remove_dir_all(p).map_err(|e| e.to_string())

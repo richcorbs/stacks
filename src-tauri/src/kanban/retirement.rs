@@ -781,6 +781,7 @@ fn remove_creation(card_id: &str) -> Result<KanbanCard, String> {
 }
 
 fn delete_record(card_id: &str) -> Result<BoardChange, String> {
+    // stacks-lock: card files are deleted before the row commit for the same reason as a project deletion
     with_board_mutation(|connection| {
         if !validate_card_deletion(connection, card_id)? {
             return Ok(());

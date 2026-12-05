@@ -670,6 +670,7 @@ pub(in crate::kanban) fn initialize_cleanup(
     authoritatively_merged: bool,
     override_evidence: Option<&str>,
 ) -> Result<(), String> {
+    // stacks-lock: git identity is compared with the card record inside the lock, so a repository swapped while waiting cannot be cleaned up
     with_board_mutation(|connection| {
         if let Some(existing) = optional_cleanup_snapshot(connection, card_id)? {
             verify_cleanup_identity(connection, &existing)?;

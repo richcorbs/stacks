@@ -374,6 +374,8 @@ pub fn cancel(id: String) -> Result<(), String> {
 }
 
 pub fn confirm(id: String) -> Result<ScriptedDeliveryResult, String> {
+    // stacks-lock: a local rev-parse of the confirmed tip, no network, and it must be the
+    // tip recorded with the stage change
     with_board_mutation(|connection| {
         let op = evidence(connection, &id)?;
         if op.stage != "uncertain" {
